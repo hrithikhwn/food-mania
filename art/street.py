@@ -72,5 +72,5 @@ def sign(glow):
     for x in (86, 166): tube(f'M{x + 12} 167A12 12 0 1 1 {x - 12} 167A12 12 0 1 1 {x + 12} 167', pink)
     tube('M110 46A11 11 0 1 1 88 46A11 11 0 1 1 110 46M100 35Q104 24 116 22', pink)
     for c, sw, o, extra in ([(pink, 7, .7, 'filter="url(#b8)"')] if glow else [(pink, 7.5, 1, ''), ('#fff3ee', 2.6, 1, '')]):
-        w(f'<text x="462" y="144" text-anchor="middle" font-family="Brush Script MT,Segoe Script,cursive" font-size="118" fill="none" stroke="{c}" stroke-width="{sw}" opacity="{o}" {extra}>Roller Bakes</text>')
+        w(f'<text x="462" y="144" text-anchor="middle" font-family="Brush Script MT,Segoe Script,cursive" font-size="118" fill="none" stroke="{c}" stroke-width="{sw}" opacity="{o}" {extra}>BooyaBakes</text>')
     tube('M232 172Q470 156 716 170', blue)
