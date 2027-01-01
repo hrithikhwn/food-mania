@@ -92,3 +92,8 @@ def hearts(full):
 
 def star(full):
     P('M' + 'L'.join(f'{20 + r * math.sin(i * math.pi / 5):.1f} {21 - r * math.cos(i * math.pi / 5):.1f}' for i in range(10) for r in [8 if i % 2 else 17]) + 'Z', '#f2b84b' if full else '#efe1c4', 2.8, INK if full else '#a58c7c')
+
+def sound(on):
+    P('M6 17H14L26 7V39L14 29H6Z', CREAM, 3)
+    for c, sw in ((INK, 8), (CREAM, 3.4)):
+        for d in (('M32 17Q36 23 32 29', 'M38 11Q46 23 38 35') if on else ('M33 17L44 29', 'M44 17L33 29')): w(f'<path d="{d}" fill="none" stroke="{c}" stroke-width="{sw}"/>')

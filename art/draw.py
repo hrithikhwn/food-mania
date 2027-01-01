@@ -10,7 +10,7 @@ from ink import *
 from guests import COATS, HEADS, guest
 from owner import arm, owner, tray
 from room import city, lamp, light, neon, room
-from things import bin_, booth, cake, case, hearts, oven, plate, star, table, ticket, tin, treat, tub
+from things import bin_, booth, cake, case, hearts, oven, plate, sound, star, table, ticket, tin, treat, tub
 
 random.seed(4)
 EDGE = os.environ.get('EDGE', r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe')
@@ -32,6 +32,7 @@ sprites = {
     'title-glow': (420, 130, lambda: neon('Food Mania', 84, [('#ff5d73', 5, 'filter="url(#b8)"', .7)], False), 0), 'title': (420, 130, lambda: neon('Food Mania', 84, TUBES, False), 1),
     'table': (210, 110, scaled(G, 57, 562, table, lines=1.5), 2), 'ticket': (112, 116, ticket, 2), 'plate': (84, 32, plate, 1),
     'bin': (72, 74, bin_, 1), 'treat': (72, 74, treat, 1), 'case': (90, 76, case, 1), 'star-full': (40, 40, lambda: star(True), 1), 'star-empty': (40, 40, lambda: star(False), 1),
+    'sound-on': (48, 46, lambda: sound(True), 1), 'sound-off': (48, 46, lambda: sound(False), 1),
     'owner-arm': (215, 215, scaled(O, 330, -40, arm, lines=1.9), 2), 'owner-tray': (215, 215, scaled(O, 330, -40, tray, lines=1.9), 2),
 }
 for col in COATS:

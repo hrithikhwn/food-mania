@@ -1,4 +1,5 @@
 import type { Scene } from 'phaser';
+import { play } from './sound';
 
 export const INK = 0x2a1626;
 /** A phone held sideways shows the game at about half size, so no text goes below 22px. */
@@ -14,7 +15,10 @@ export function addCard(scene: Scene, x: number, y: number, width: number, heigh
 
 export function addButton(scene: Scene, x: number, y: number, label: string, onClick: () => void, depth = 0) {
   const text = scene.make.text({ x, y, text: label, style: { ...LIGHT_TEXT, fontStyle: 'bold' } }, false).setOrigin(0.5).setDepth(depth);
-  addCard(scene, x, y, text.width + 44, 62, BUTTON).setDepth(depth).setInteractive({ useHandCursor: true }).on('pointerdown', onClick);
+  addCard(scene, x, y, text.width + 44, 62, BUTTON).setDepth(depth).setInteractive({ useHandCursor: true }).on('pointerdown', () => {
+    play(scene, 'tap');
+    onClick();
+  });
   scene.add.existing(text);
 }
 

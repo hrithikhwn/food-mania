@@ -56,5 +56,5 @@ src/
 - [x] Tutorial: two practice rounds for new players
 - [x] 10 levels, with progress saved in the browser
 - [x] Shop: five upgrades between levels
-- [ ] Art and sound
+- [x] Art and sound
 - [ ] Polish: touch controls, balancing, release

@@ -5,6 +5,7 @@ import { isTutorialDone, loadUpgrades, saveResult, saveTutorialDone, shopMoney }
 import { Level, MAX_CARRY, MAX_HEARTS, type Cake, type Colour, type Guest, type Job, type Shape } from '../sim/level';
 import { LESSONS } from '../sim/tutorial';
 import { addNeon, addRain, loadArt } from './scenery';
+import { addSoundButton, play } from './sound';
 import { addButton, addCard, ignoreClicksBriefly, INK, LIGHT_TEXT, PAPER, TEXT, upright } from './style';
 
 const MARK = { pink: 0xa8285f, blue: 0x0c5a9c };
@@ -151,6 +152,7 @@ export class LevelScene extends Scene {
     this.showPlayer();
     this.showBars();
     this.showEarnings();
+    for (const event of this.level.happened.splice(0)) play(this, event, event === 'chain' ? this.level.chain : undefined);
     this.showHint();
     if (this.level.finished && !this.ended) this.showEnd();
   }
@@ -286,7 +288,8 @@ export class LevelScene extends Scene {
       .text(530, 612, '', { ...LIGHT_TEXT, fontSize: '22px', backgroundColor: '#2a1626', padding: { x: 12, y: 4 } })
       .setOrigin(0.5)
       .setDepth(6);
-    this.closing = this.add.text(1105, 26, '', LIGHT_TEXT).setOrigin(1, 0.5);
+    addSoundButton(this, 1122, 25);
+    this.closing = this.add.text(1090, 26, '', LIGHT_TEXT).setOrigin(1, 0.5);
     this.add
       .text(1268, 25, this.lesson === undefined ? 'Levels' : 'Skip', { ...TEXT, backgroundColor: '#fff8e3', padding: { x: 16, y: 6 } })
       .setOrigin(1, 0.5)
@@ -514,6 +517,7 @@ export class LevelScene extends Scene {
 
   private showEnd() {
     this.ended = true;
+    play(this, this.lesson === undefined && !this.level.stars ? 'lose' : 'win');
     if (this.lesson !== undefined) {
       const { doneTitle, doneLines } = LESSONS[this.lesson];
       const next = this.lesson + 1;

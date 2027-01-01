@@ -3,6 +3,7 @@ import { LEVELS } from '../data/levels';
 import { isTutorialDone, isUnlocked, loadResults, shopMoney } from '../save';
 import type { LevelStart } from './LevelScene';
 import { addNeon, addNight, loadArt } from './scenery';
+import { addSoundButton, play } from './sound';
 import { addButton, addCard, ignoreClicksBriefly, LIGHT_TEXT, TEXT } from './style';
 
 const PER_ROW = 5;
@@ -24,6 +25,7 @@ export class MenuScene extends Scene {
     const results = loadResults();
     addNight(this);
     addNeon(this, 640, 78, 'title');
+    addSoundButton(this, 1226, 50);
     LEVELS.forEach(({ name, goal }, level) => {
       const x = 152 + (level % PER_ROW) * 244;
       const y = 250 + Math.floor(level / PER_ROW) * 214;
@@ -46,6 +48,7 @@ export class MenuScene extends Scene {
   }
 
   private play(start: LevelStart) {
+    play(this, 'tap');
     this.scene.start('level', start);
   }
 }
