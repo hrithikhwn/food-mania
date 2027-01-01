@@ -102,6 +102,17 @@ test('a cancelled click is never carried out', () => {
   expect(level.oven).toBeNull();
 });
 
+test.each([
+  [99, 0],
+  [100, 1],
+  [199, 1],
+  [200, 2],
+])('$%i earns %i stars when the goals are $100 and $200', (money, stars) => {
+  const level = new Level({ ...DATA, goal: 100, expertGoal: 200 });
+  level.money = money;
+  expect(level.stars).toBe(stars);
+});
+
 test('impatient guests leave first, from the queue and from a table', () => {
   const level = start([guest('business'), guest('kid'), guest('regular'), guest('grandma')]);
   level.seat(level.queue[0], 0);

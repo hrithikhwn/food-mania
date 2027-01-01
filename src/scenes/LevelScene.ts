@@ -4,7 +4,7 @@ import { LEVELS } from '../data/levels';
 import { isTutorialDone, saveResult, saveTutorialDone } from '../save';
 import { Level, MAX_CARRY, MAX_HEARTS, type Cake, type Colour, type Guest, type Job, type Shape } from '../sim/level';
 import { LESSONS } from '../sim/tutorial';
-import { BUTTON, INK, LIGHT_TEXT, TEXT } from './style';
+import { BUTTON, ignoreClicksBriefly, INK, LIGHT_TEXT, TEXT } from './style';
 
 const FILL = { pink: 0xed93b1, blue: 0x85b7eb };
 const MARK = { pink: 0x72243e, blue: 0x0c447c };
@@ -85,6 +85,7 @@ export class LevelScene extends Scene {
     this.guests = new Map();
     this.dragged = undefined;
     this.ended = false;
+    ignoreClicksBriefly(this);
     this.makeTextures();
     this.drawRoom();
     this.makeTables();
@@ -95,8 +96,9 @@ export class LevelScene extends Scene {
   }
 
   update(_time: number, delta: number) {
+    // Clicks still waiting when a round ends must not earn any more money.
     // A tab left in the background must not skip the level ahead when it returns.
-    this.level.update(Math.min(delta / 1000, 0.1));
+    if (!this.ended) this.level.update(Math.min(delta / 1000, 0.1));
     this.showGuests();
     this.showTables();
     this.showKitchen();
@@ -296,6 +298,8 @@ export class LevelScene extends Scene {
       const view = this.guests.get(guest) ?? this.addGuest(guest);
       const y = 155 + (i && i * gap);
       if (guest !== this.dragged) view.image.setPosition(50, y);
+      // Each guest can be grabbed anywhere in their own row: figure, name or hearts. Rows never overlap.
+      (view.image.input!.hitArea as Geom.Rectangle).setTo(0, view.image.height / 2 + 10 - gap / 2, 190, gap);
       view.name.setPosition(90, y - 4);
       view.hearts.setPosition(90, y + 24);
     });
@@ -323,8 +327,8 @@ export class LevelScene extends Scene {
     image.setInteractive({
       draggable: true,
       useHandCursor: true,
-      // Reaches over the name and hearts, so a guest can be grabbed by those too.
-      hitArea: new Geom.Rectangle(0, 0, 190, image.height),
+      // Sized in showGuests, to fit the queue.
+      hitArea: new Geom.Rectangle(),
       hitAreaCallback: Geom.Rectangle.Contains,
     });
     image.on('dragstart', () => {
@@ -428,9 +432,8 @@ export class LevelScene extends Scene {
       ]);
       return;
     }
-    const { money, served, lost, data } = this.level;
+    const { money, stars, served, lost, data } = this.level;
     const level = this.number;
-    const stars = money >= data.expertGoal ? 2 : money >= data.goal ? 1 : 0;
     saveResult(level, { money, stars });
     const lines = [
       `You made $${money}`,
@@ -446,6 +449,7 @@ export class LevelScene extends Scene {
   }
 
   private showPanel(title: string, lines: string[], buttons: PanelButton[]) {
+    ignoreClicksBriefly(this);
     // Interactive so that clicks can't reach the level underneath.
     this.add.rectangle(640, 360, 1280, 720, INK, 0.7).setInteractive().setDepth(20);
     this.add.rectangle(640, 360, 660, 360, 0xfff1e0).setStrokeStyle(4, INK).setDepth(20);

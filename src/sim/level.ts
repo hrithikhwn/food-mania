@@ -74,6 +74,11 @@ export class Level {
     return this.served + this.lost === this.data.guests.length;
   }
 
+  /** 0 for a missed goal, 1 for the goal, 2 for the expert goal. Reaching a goal opens the next level. */
+  get stars() {
+    return this.money >= this.data.expertGoal ? 2 : this.money >= this.data.goal ? 1 : 0;
+  }
+
   /** Seconds until the last guest has arrived. */
   get closesIn() {
     return Math.max(0, this.data.guests[this.data.guests.length - 1].arrives - this.time);

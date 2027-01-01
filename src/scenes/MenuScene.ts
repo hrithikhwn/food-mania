@@ -2,7 +2,7 @@ import { Scene } from 'phaser';
 import { LEVELS } from '../data/levels';
 import { isTutorialDone, isUnlocked, loadResults } from '../save';
 import type { LevelStart } from './LevelScene';
-import { BUTTON, INK, TEXT } from './style';
+import { BUTTON, ignoreClicksBriefly, INK, TEXT } from './style';
 
 const STARS = ['Goal not reached yet', 'Goal reached', 'Expert goal reached'];
 const PER_ROW = 5;
@@ -15,6 +15,7 @@ export class MenuScene extends Scene {
   create() {
     // New players begin with the tutorial.
     if (!isTutorialDone()) return this.play({ lesson: 0 });
+    ignoreClicksBriefly(this);
     const results = loadResults();
     this.add.text(640, 70, 'Food Mania', { ...TEXT, fontSize: '44px' }).setOrigin(0.5);
     this.add.text(640, 120, 'Choose a level', TEXT).setOrigin(0.5);
