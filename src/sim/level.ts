@@ -1,9 +1,12 @@
+import { GUEST_TYPES, type GuestType } from '../data/guests';
+
 export type Shape = 'round' | 'square';
 export type Colour = 'pink' | 'blue';
 export type Point = { x: number; y: number };
 export type Cake = { shape: Shape; frosting?: Colour };
 /** A guest always orders frosting in their outfit colour. */
-export type Guest = { colour: Colour; shape: Shape; arrives: number };
+export type GuestData = { type: GuestType; colour: Colour; shape: Shape; arrives: number };
+export type Guest = GuestData & { hearts: number };
 export type Table = {
   seat: Colour;
   phase: 'empty' | 'ordering' | 'waiting' | 'eating' | 'paying';
@@ -22,12 +25,21 @@ export type LevelData = {
   eatTime: number;
   cakePrice: number;
   seatBonus: number;
+  /** Dollars added for each step a chain grows: x2 pays this once, x3 twice, and so on. */
+  chainBonus: number;
+  goal: number;
+  expertGoal: number;
+  /** Hearts never drop below this. Anything above 0 means nobody leaves. */
+  minHearts: number;
   start: Point;
   spots: { tables: Point[]; oven: Point; frosting: Point; bin: Point };
   seats: Colour[];
-  guests: Guest[];
+  guests: GuestData[];
 };
+/** The actions that build a chain. Seating and the bin never make or break one. */
+type Step = 'order' | 'bake' | 'pickUp' | 'frost' | 'serve' | 'collect';
 
+export const MAX_HEARTS = 5;
 export const MAX_CARRY = 2;
 export const MAX_JOBS = 6;
 const NOTICE_SECONDS = 2.5;
@@ -36,6 +48,10 @@ export class Level {
   time = 0;
   money = 0;
   served = 0;
+  lost = 0;
+  chain = 0;
+  /** Money just earned, for the scene to show and clear. */
+  earnings: string[] = [];
   notice = '';
   queue: Guest[] = [];
   tables: Table[];
@@ -44,16 +60,22 @@ export class Level {
   jobs: Job[] = [];
   player: Point;
   private coming: Guest[];
+  private lastStep?: Step;
   private noticeEnds = 0;
 
   constructor(readonly data: LevelData) {
     this.player = { ...data.start };
-    this.coming = [...data.guests];
+    this.coming = data.guests.map((guest) => ({ ...guest, hearts: MAX_HEARTS }));
     this.tables = data.seats.map((seat) => ({ seat, phase: 'empty', eatLeft: 0 }));
   }
 
   get finished() {
-    return this.served === this.data.guests.length;
+    return this.served + this.lost === this.data.guests.length;
+  }
+
+  /** Seconds until the last guest has arrived. */
+  get closesIn() {
+    return Math.max(0, this.data.guests[this.data.guests.length - 1].arrives - this.time);
   }
 
   seat(guest: Guest, tableIndex: number) {
@@ -85,8 +107,52 @@ export class Level {
       table.eatLeft -= dt;
       if (table.eatLeft <= 0) table.phase = 'paying';
     }
+    this.losePatience(dt);
     if (this.oven) this.oven.bakeLeft = Math.max(0, this.oven.bakeLeft - dt);
     this.work(dt);
+  }
+
+  private losePatience(dt: number) {
+    const wait = (guest: Guest) => {
+      guest.hearts = Math.max(this.data.minHearts, guest.hearts - dt / GUEST_TYPES[guest.type].secondsPerHeart);
+    };
+    this.queue.forEach(wait);
+    const staying = this.queue.filter((guest) => guest.hearts > 0);
+    for (const guest of this.queue) if (guest.hearts <= 0) this.leave(guest);
+    this.queue = staying;
+    for (const table of this.tables) {
+      if (!table.guest || table.phase === 'eating') continue;
+      wait(table.guest);
+      if (table.guest.hearts > 0) continue;
+      this.leave(table.guest);
+      this.clear(table);
+    }
+  }
+
+  private leave(guest: Guest) {
+    this.lost += 1;
+    this.say(`${GUEST_TYPES[guest.type].name} got tired of waiting and left`);
+  }
+
+  private clear(table: Table) {
+    table.phase = 'empty';
+    table.guest = undefined;
+  }
+
+  private cheerUp(guest: Guest) {
+    guest.hearts = Math.min(MAX_HEARTS, guest.hearts + 1);
+  }
+
+  private extendChain(step: Step) {
+    this.chain = step === this.lastStep ? this.chain + 1 : 1;
+    this.lastStep = step;
+    const bonus = (this.chain - 1) * this.data.chainBonus;
+    if (bonus) this.earn(bonus, `Chain x${this.chain}`);
+  }
+
+  private earn(amount: number, reason: string) {
+    this.money += amount;
+    this.earnings.push(`${reason} +$${amount}`);
   }
 
   private work(seconds: number) {
@@ -132,18 +198,18 @@ export class Level {
       case 'bake':
         if (this.oven) return this.say('The oven is full');
         this.oven = { shape: job.shape, bakeLeft: this.data.bakeTime };
-        return;
+        return this.extendChain('bake');
       case 'pickUp':
         if (!this.oven) return this.say('The oven is empty');
         if (this.carrying.length >= MAX_CARRY) return this.say('Your hands are full');
         this.carrying.push({ shape: this.oven.shape });
         this.oven = null;
-        return;
+        return this.extendChain('pickUp');
       case 'frost': {
         const plain = this.carrying.find((cake) => !cake.frosting);
         if (!plain) return this.say('You have no plain cake to frost');
         plain.frosting = job.colour;
-        return;
+        return this.extendChain('frost');
       }
       case 'bin': {
         if (!this.carrying.length) return this.say('You have nothing to throw away');
@@ -161,7 +227,8 @@ export class Level {
     switch (table.phase) {
       case 'ordering':
         table.phase = 'waiting';
-        return;
+        this.cheerUp(guest);
+        return this.extendChain('order');
       case 'waiting': {
         const index = this.carrying.findIndex(
           (cake) => cake.shape === guest.shape && cake.frosting === guest.colour,
@@ -170,19 +237,25 @@ export class Level {
         this.carrying.splice(index, 1);
         table.phase = 'eating';
         table.eatLeft = this.data.eatTime;
-        return;
+        this.cheerUp(guest);
+        return this.extendChain('serve');
       }
       case 'eating':
         return this.say('They are still eating');
       case 'paying':
-        this.money += this.data.cakePrice + (guest.colour === table.seat ? this.data.seatBonus : 0);
+        this.earn(
+          this.data.cakePrice +
+            (guest.colour === table.seat ? this.data.seatBonus : 0) +
+            Math.ceil(guest.hearts) * GUEST_TYPES[guest.type].tipPerHeart,
+          'Paid',
+        );
         this.served += 1;
-        table.phase = 'empty';
-        table.guest = undefined;
+        this.clear(table);
+        return this.extendChain('collect');
     }
   }
 
-  private isWanted(cake: Cake) {
+  isWanted(cake: Cake) {
     return this.tables.some(
       ({ phase, guest }) =>
         phase === 'waiting' &&
