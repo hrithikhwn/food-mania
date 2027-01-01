@@ -1,4 +1,4 @@
-import { type GameObjects, type Input, Scene } from 'phaser';
+import { type GameObjects, Geom, type Input, Scene } from 'phaser';
 import { GUEST_TYPES, type GuestType } from '../data/guests';
 import { LEVEL_1 } from '../data/level1';
 import { isTutorialDone, saveTutorialDone } from '../save';
@@ -311,16 +311,23 @@ export class LevelScene extends Scene {
   }
 
   private addGuest(guest: Guest) {
-    const image = this.add.image(0, 0, guestTexture(guest)).setInteractive({ draggable: true, useHandCursor: true });
+    const image = this.add.image(0, 0, guestTexture(guest));
+    image.setInteractive({
+      draggable: true,
+      useHandCursor: true,
+      // Reaches over the name and hearts, so a guest can be grabbed by those too.
+      hitArea: new Geom.Rectangle(0, 0, 190, image.height),
+      hitAreaCallback: Geom.Rectangle.Contains,
+    });
     image.on('dragstart', () => {
       this.dragged = guest;
       image.setDepth(10);
     });
-    image.on('drag', (_pointer: Input.Pointer, x: number, y: number) => image.setPosition(x, y));
-    image.on('dragend', () => {
+    image.on('drag', (pointer: Input.Pointer) => image.setPosition(pointer.x, pointer.y));
+    image.on('dragend', (pointer: Input.Pointer) => {
       this.dragged = undefined;
       image.setDepth(0);
-      const table = this.tables.findIndex(({ outline }) => outline.getBounds().contains(image.x, image.y));
+      const table = this.tables.findIndex(({ outline }) => outline.getBounds().contains(pointer.x, pointer.y));
       if (table < 0) return;
       this.level.seat(guest, table);
       // A seated guest must let clicks through to the table.
