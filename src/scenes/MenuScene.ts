@@ -1,14 +1,15 @@
 import { Scene } from 'phaser';
 import { LEVELS } from '../data/levels';
-import { isTutorialDone, isUnlocked, loadResults, shopMoney } from '../save';
+import { isUnlocked, loadResults, shopMoney } from '../save';
 import type { LevelStart } from './LevelScene';
-import { addNeon, addNight, loadArt } from './scenery';
+import { addNight, loadArt } from './scenery';
 import { addSoundButton, play } from './sound';
 import { addButton, addCard, ignoreClicksBriefly, LIGHT_TEXT, TEXT } from './style';
 
 const PER_ROW = 5;
 const LOCKED = 0x3a3358;
 
+/** The list of levels. */
 export class MenuScene extends Scene {
   constructor() {
     super('menu');
@@ -19,12 +20,10 @@ export class MenuScene extends Scene {
   }
 
   create() {
-    // New players begin with the tutorial.
-    if (!isTutorialDone()) return this.play({ lesson: 0 });
     ignoreClicksBriefly(this);
     const results = loadResults();
     addNight(this);
-    addNeon(this, 640, 78, 'title');
+    this.add.text(640, 78, 'Choose a level', { ...LIGHT_TEXT, fontSize: '44px', fontStyle: 'bold' }).setOrigin(0.5);
     addSoundButton(this, 1226, 50);
     LEVELS.forEach(({ name, goal }, level) => {
       const x = 152 + (level % PER_ROW) * 244;
@@ -43,7 +42,7 @@ export class MenuScene extends Scene {
       }
       if (open) card.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.play({ level }));
     });
-    addButton(this, 510, 650, 'Tutorial', () => this.play({ lesson: 0 }));
+    addButton(this, 510, 650, 'Main menu', () => this.scene.start('title'));
     addButton(this, 770, 650, `Shop: $${shopMoney()}`, () => this.scene.start('shop', {}));
   }
 

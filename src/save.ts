@@ -4,6 +4,9 @@ const TUTORIAL_KEY = 'food-mania:tutorial-done';
 const RESULTS_KEY = 'food-mania:results';
 const UPGRADES_KEY = 'food-mania:upgrades';
 const MUTED_KEY = 'food-mania:muted';
+const VOLUME_KEYS = { sounds: 'food-mania:sounds-volume', rain: 'food-mania:rain-volume' };
+export type Volume = keyof typeof VOLUME_KEYS;
+export const MAX_VOLUME = 5;
 
 /** stars: 0 for a missed goal, 1 for the goal, 2 for the expert goal. */
 export type Result = { money: number; stars: number };
@@ -33,6 +36,20 @@ export const saveTutorialDone = () => write(TUTORIAL_KEY, 'yes');
 
 export const isMuted = () => read(MUTED_KEY) === 'yes';
 export const saveMuted = (muted: boolean) => write(MUTED_KEY, muted ? 'yes' : 'no');
+
+/** Whole steps, from 0 for silent to MAX_VOLUME. */
+export function loadVolume(volume: Volume) {
+  const saved = Number(read(VOLUME_KEYS[volume]) ?? MAX_VOLUME);
+  return Number.isInteger(saved) && saved >= 0 && saved <= MAX_VOLUME ? saved : MAX_VOLUME;
+}
+export const saveVolume = (volume: Volume, steps: number) => write(VOLUME_KEYS[volume], `${steps}`);
+
+/** Back to a new player. Sound settings stay. */
+export function resetProgress() {
+  write(RESULTS_KEY, '[]');
+  write(UPGRADES_KEY, '[]');
+  write(TUTORIAL_KEY, 'no');
+}
 
 /** The best result for each level, by its position in the list. Levels never finished are missing. */
 export function loadResults(): (Result | undefined)[] {

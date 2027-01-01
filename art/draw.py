@@ -10,6 +10,7 @@ from ink import *
 from guests import COATS, HEADS, guest
 from owner import arm, owner, tray
 from room import city, lamp, light, neon, room
+from street import board, sign, street
 from things import bin_, booth, cake, case, hearts, oven, plate, sound, star, table, ticket, tin, treat, tub
 
 random.seed(4)
@@ -29,7 +30,7 @@ G, O = .35, .23
 sprites = {
     'city': (1280, 720, city, 0), 'room': (1280, 720, room, 2), 'lamp': (120, 60, lamp, 2), 'light': (220, 220, light, 0),
     'neon-glow': (200, 70, lambda: neon('Open late', 44, GLOW, True), 0), 'neon': (200, 70, lambda: neon('Open late', 44, TUBES, True), 1),
-    'title-glow': (420, 130, lambda: neon('Food Mania', 84, [('#ff5d73', 5, 'filter="url(#b8)"', .7)], False), 0), 'title': (420, 130, lambda: neon('Food Mania', 84, TUBES, False), 1),
+    'street': (1280, 484, street, 2), 'board': (760, 244, board, 2), 'title-glow': (760, 210, lambda: sign(True), 0), 'title': (760, 210, lambda: sign(False), 1),
     'table': (210, 110, scaled(G, 57, 562, table, lines=1.5), 2), 'ticket': (112, 116, ticket, 2), 'plate': (84, 32, plate, 1),
     'bin': (72, 74, bin_, 1), 'treat': (72, 74, treat, 1), 'case': (90, 76, case, 1), 'star-full': (40, 40, lambda: star(True), 1), 'star-empty': (40, 40, lambda: star(False), 1),
     'sound-on': (48, 46, lambda: sound(True), 1), 'sound-off': (48, 46, lambda: sound(False), 1),
@@ -68,6 +69,7 @@ for name, (sw, sh, draw, wobble) in sorted(sprites.items(), key=lambda s: -s[1][
 for k in (1, 1.5, 2):
     defs.append(f'<filter id="wob{k}" filterUnits="userSpaceOnUse" x="-10" y="-10" width="1300" height="740"><feTurbulence type="fractalNoise" baseFrequency=".03" numOctaves="2" seed="8"/><feDisplacementMap in="SourceGraphic" scale="{k * 2}"/></filter>')
 height = y + row
+assert height <= 4096, 'Older phones cannot show a taller sheet: start a second one'
 os.makedirs(OUT, exist_ok=True)
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     svg, png = os.path.join(tmp, 'sheet.html'), os.path.join(tmp, 'sheet.png')

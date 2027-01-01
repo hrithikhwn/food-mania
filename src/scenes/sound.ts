@@ -1,5 +1,5 @@
 import type { Scene, Sound } from 'phaser';
-import { isMuted, saveMuted } from '../save';
+import { isMuted, loadVolume, MAX_VOLUME, saveMuted, saveVolume, type Volume } from '../save';
 import type { Happening } from '../sim/level';
 
 /** Starts after this many seconds, pitch in Hz, length in seconds, loudness, kind of sound, and the pitch it slides to. */
@@ -34,7 +34,7 @@ const CHAIN_SEMITONES = [0, 2, 4, 7, 9, 12];
 const RAIN_VOLUME = 0.035;
 
 let noise: AudioBuffer | undefined;
-let raining = false;
+let rain: GainNode | undefined;
 
 /** Very old browsers have no Web Audio. The game is then silent. */
 const webAudio = ({ sound }: Scene) => ('context' in sound ? (sound as Sound.WebAudioSoundManager) : undefined);
@@ -56,6 +56,8 @@ export function play(scene: Scene, name: keyof typeof SOUNDS, chain = 2) {
   // Before the first tap browsers hold sound back, and would then play everything at once.
   if (audio?.context.state !== 'running') return;
   const higher = 2 ** (CHAIN_SEMITONES[Math.min(chain - 2, CHAIN_SEMITONES.length - 1)] / 12);
+  const share = loadVolume('sounds') / MAX_VOLUME;
+  if (!share) return;
   const { context, destination } = audio;
   const notes: Note[] = SOUNDS[name];
   for (const [at, pitch, length, volume, kind = 'sine', slideTo = pitch] of notes) {
@@ -63,7 +65,7 @@ export function play(scene: Scene, name: keyof typeof SOUNDS, chain = 2) {
     const end = start + length;
     const loudness = context.createGain();
     loudness.gain.setValueAtTime(0, start);
-    loudness.gain.linearRampToValueAtTime(volume, start + 0.005);
+    loudness.gain.linearRampToValueAtTime(volume * share, start + 0.005);
     loudness.gain.exponentialRampToValueAtTime(0.0001, end);
     loudness.connect(destination);
     let source: AudioScheduledSourceNode;
@@ -88,16 +90,30 @@ export function play(scene: Scene, name: keyof typeof SOUNDS, chain = 2) {
   }
 }
 
+const rainGain = () => (RAIN_VOLUME * loadVolume('rain')) / MAX_VOLUME;
+
 /** Soft rain under everything, from the first screen on. */
 function startRain(scene: Scene) {
   const audio = webAudio(scene);
-  if (!audio || raining) return;
-  raining = true;
+  if (!audio || rain) return;
   const { context, destination } = audio;
   const source = makeNoise(context);
   const filter = new BiquadFilterNode(context, { type: 'lowpass', frequency: 1100 });
-  source.connect(filter).connect(new GainNode(context, { gain: RAIN_VOLUME })).connect(destination);
+  rain = new GainNode(context, { gain: rainGain() });
+  source.connect(filter).connect(rain).connect(destination);
   source.start();
+}
+
+/** Turning a volume up or down also ends a mute, or the change could not be heard. */
+export function setVolume(scene: Scene, volume: Volume, steps: number) {
+  saveVolume(volume, steps);
+  setMuted(scene, false);
+  if (rain) rain.gain.value = rainGain();
+}
+
+function setMuted(scene: Scene, muted: boolean) {
+  saveMuted(muted);
+  scene.sound.mute = muted;
 }
 
 /** Turns all sound on or off, and remembers the choice. */
@@ -107,8 +123,8 @@ export function addSoundButton(scene: Scene, x: number, y: number) {
   startRain(scene);
   const icon = scene.add.image(x, y, 'art', frame()).setInteractive({ useHandCursor: true });
   icon.on('pointerdown', () => {
-    saveMuted(!isMuted());
-    scene.sound.mute = isMuted();
+    setMuted(scene, !isMuted());
     icon.setFrame(frame());
   });
+  return icon;
 }

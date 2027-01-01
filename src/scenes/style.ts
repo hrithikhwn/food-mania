@@ -13,9 +13,9 @@ export function addCard(scene: Scene, x: number, y: number, width: number, heigh
   return scene.add.rectangle(x, y, width, height, fill).setStrokeStyle(3, INK).setRounded(12);
 }
 
-export function addButton(scene: Scene, x: number, y: number, label: string, onClick: () => void, depth = 0) {
-  const text = scene.make.text({ x, y, text: label, style: { ...LIGHT_TEXT, fontStyle: 'bold' } }, false).setOrigin(0.5).setDepth(depth);
-  addCard(scene, x, y, text.width + 44, 62, BUTTON).setDepth(depth).setInteractive({ useHandCursor: true }).on('pointerdown', () => {
+export function addButton(scene: Scene, x: number, y: number, label: string, onClick: () => void, depth = 0, big = false) {
+  const text = scene.make.text({ x, y, text: label, style: { ...LIGHT_TEXT, fontSize: big ? '38px' : '26px', fontStyle: 'bold' } }, false).setOrigin(0.5).setDepth(depth);
+  addCard(scene, x, y, text.width + (big ? 84 : 44), big ? 84 : 62, BUTTON).setDepth(depth).setInteractive({ useHandCursor: true }).on('pointerdown', () => {
     play(scene, 'tap');
     onClick();
   });
