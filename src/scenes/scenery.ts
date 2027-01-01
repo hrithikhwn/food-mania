@@ -7,6 +7,10 @@ export function loadArt(scene: Scene) {
   if (!scene.textures.exists('art')) scene.load.atlas('art', ART, frames);
 }
 
+/** Where the owner's pictures go, from the spot between the skates and the waist, and the cakes on the tray. */
+export const OWNER = { x: -129, y: -142 };
+export const TRAY_CAKES = [{ x: -97, y: -64 }, { x: -50, y: -64 }];
+
 /** Two layers of falling rain. They move by themselves, and go when the scene does. */
 export function addRain(scene: Scene, x: number, y: number, width: number, height: number, strength = 1) {
   if (!scene.textures.exists('rain')) makeRain(scene);

@@ -4,7 +4,7 @@ import { withUpgrades } from '../data/upgrades';
 import { isTutorialDone, loadUpgrades, saveResult, saveTutorialDone, shopMoney } from '../save';
 import { Level, MAX_CARRY, MAX_HEARTS, type Cake, type Colour, type Guest, type Job, type Shape } from '../sim/level';
 import { LESSONS } from '../sim/tutorial';
-import { addNeon, addRain, loadArt } from './scenery';
+import { addNeon, addRain, loadArt, OWNER, TRAY_CAKES } from './scenery';
 import { addSoundButton, play } from './sound';
 import { addButton, addCard, ignoreClicksBriefly, INK, LIGHT_TEXT, PAPER, TEXT, upright } from './style';
 
@@ -27,8 +27,6 @@ const PLATE = { x: 48, y: 16 };
 const SEATED = { x: -9, y: -63 };
 /** Where the first guest in the queue stands, by the middle of the picture's top edge, and the gap to the next. */
 const QUEUE = { x: 62, y: 90, gap: 96, height: 405 };
-/** From where the owner stands to the cakes on the tray. */
-const TRAY_CAKES = [{ x: -97, y: -64 }, { x: -50, y: -64 }];
 /** Drawn to the right of the spot they stand on, clear of the table. Further by the kitchen, or the tray hides a guest's face. */
 const ownerX = (x: number) => x + 22 + 28 * Math.min(1, Math.max(0, (x - 740) / 60));
 /** A tutorial lesson or a real level, by its position in the list. */
@@ -257,7 +255,7 @@ export class LevelScene extends Scene {
   private makePlayer() {
     const fast = this.lesson === undefined && this.level.data.walkSpeed > LEVELS[this.number].walkSpeed;
     this.wheels = fast ? '-fast' : '';
-    const part = (frame: string) => this.add.image(-129, -142, 'art', frame).setOrigin(0);
+    const part = (frame: string) => this.add.image(OWNER.x, OWNER.y, 'art', frame).setOrigin(0);
     this.owner = part('owner-stand');
     this.arm = part('owner-arm');
     this.onTray = TRAY_CAKES.map(({ x, y }) => this.add.image(x, y, 'art', 'cake-round-plain').setScale(0.85));
@@ -314,7 +312,7 @@ export class LevelScene extends Scene {
     this.scene.start('menu');
   }
 
-  /** New players go straight on to level 1. Anyone replaying the tutorial came from the menu. */
+  /** New players go straight on to level 1. Anyone replaying the tutorial goes back to the level list. */
   private leaveTutorial() {
     if (isTutorialDone()) return this.showMenu();
     saveTutorialDone();

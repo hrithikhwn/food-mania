@@ -1,4 +1,4 @@
-# Food Mania
+# Roller Bakes
 
 A browser time-management game: run a small cake diner alone. Seat guests, take orders, then bake, frost and serve every cake yourself before their hearts run out.
 
@@ -42,7 +42,7 @@ Click -> Scene -> Rules (sim) -> State -> Scene draws, animates, plays sound
 
 src/
   sim/      rules: guests, hearts, orders, kitchen, chains, money
-  scenes/   Menu, Level, Shop
+  scenes/   Title, Menu (level list), Level, Shop, Settings
   data/     levels, guests, upgrades (all the balance numbers)
   art/      the pictures, packed by `python art/draw.py`
   save.ts   progress, stored in the browser
@@ -57,4 +57,5 @@ src/
 - [x] 10 levels, with progress saved in the browser
 - [x] Shop: five upgrades between levels
 - [x] Art and sound
+- [x] Main menu and settings
 - [ ] Polish: touch controls, balancing, release

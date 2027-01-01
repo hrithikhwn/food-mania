@@ -74,3 +74,21 @@ test.each(['not json', '{}', 'null', '["rocket", 7, null]'])('damaged upgrades %
   save.saveResult(0, { money: 400, stars: 1 });
   expect(save.shopMoney()).toBe(400);
 });
+
+test('a reset clears levels, money, upgrades and the tutorial, but keeps the volume', async () => {
+  const save = await reload();
+  save.saveTutorialDone();
+  save.saveResult(0, { money: 900, stars: 2 });
+  save.buyUpgrade('skates');
+  save.saveVolume('rain', 2);
+  save.resetProgress();
+  const later = await reload();
+  expect([later.isTutorialDone(), later.isUnlocked(1), later.shopMoney(), later.loadUpgrades()]).toEqual([false, false, 0, []]);
+  expect(later.loadVolume('rain')).toBe(2);
+});
+
+test.each([['0', 0], ['3', 3], ['5', 5], ['6', 5], ['-1', 5], ['2.5', 5], ['loud', 5]])('a saved volume of %s loads as %i', async (text, steps) => {
+  stored.set('food-mania:sounds-volume', text);
+  const save = await reload();
+  expect(save.loadVolume('sounds')).toBe(steps);
+});
