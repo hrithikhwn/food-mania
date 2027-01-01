@@ -19,7 +19,7 @@ npm run dev
 
 **One colour does three jobs.** A guest's outfit shows their matching seat (bonus money) and the frosting they will order, so you can plan from the queue. The cake shape is only revealed when you take the order.
 
-**Chains work everywhere.** Repeating an action pays more each time, in the kitchen as well as the dining room. Switching actions breaks the chain.
+**Chains work everywhere.** Repeating an action pays more each time, in the kitchen as well as the dining room. Switching actions breaks the chain. Seating a guest or using the bin never does.
 
 **Seven steps per table:** seat, take order, bake, pick up, frost, serve, collect and clear. Toppings add an eighth in later levels.
 
@@ -27,7 +27,7 @@ npm run dev
 
 - 10 levels of about 3 minutes, each with a money goal and a harder expert goal. Miss the goal and you retry.
 - 3 cake shapes, 3 frostings, 2 toppings. Carry two items at once.
-- Guests: Regular (balanced), Business person (impatient, tips well), Grandma (patient, tips little), Kid (impatient, calmed by a cupcake).
+- Guests: Regular (balanced), Business person (impatient, tips well), Grandma (patient, tips little), Kid (impatient, calmed by a cupcake once the shop sells them).
 - Upgrades: faster shoes, second oven, faster oven, cupcake tray, display case.
 - Big click targets, and queued clicks can be cancelled.
 
@@ -51,7 +51,7 @@ src/
 
 - [x] Setup: repo, starter project, live link
 - [x] Playable prototype: one level in plain coloured shapes
-- [ ] Full rules: chains, hearts, goals, all four guests
+- [x] Full rules: chains, hearts, goals, all four guests
 - [ ] Progression: shop, saving, 10 levels
 - [ ] Art and sound
 - [ ] Polish: touch controls, balancing, release
