@@ -49,7 +49,7 @@ function jobLabel(job: Job) {
     case 'bake':
       return job.shape === 'round' ? 'Round' : 'Square';
     case 'pickUp':
-      return 'Pick up';
+      return job.oven ? `Pick up ${job.oven + 1}` : 'Pick up';
     case 'frost':
       return job.colour === 'pink' ? 'Pink' : 'Blue';
     case 'bin':
@@ -257,14 +257,12 @@ export class LevelScene extends Scene {
       this.add.image(x, 190, cakeTexture({ shape }));
       this.add.text(x, 248, shape === 'round' ? 'Round' : 'Square', TEXT).setOrigin(0.5);
     });
-    // One click area for every oven: the cake that is ready first is picked up first.
-    this.button(1185, 190, 120, 190, 0x444444, { kind: 'pickUp' });
-    const { ovens, cupcakePrice, caseSize } = this.level.data;
+    const { ovens, cupcakePrice, caseStock } = this.level.data;
     const height = 190 / ovens;
     this.ovens = Array.from({ length: ovens }, (_, i) => {
       const y = 95 + (i + 0.5) * height;
       const barY = y + height / 2 - (ovens > 1 ? 18 : 35);
-      const door = this.add.rectangle(1185, y, 120, height, 0x444444).setStrokeStyle(2, INK);
+      const door = this.button(1185, y, 120, height, 0x444444, { kind: 'pickUp', oven: i });
       const cake = this.add.image(1185, barY - (ovens > 1 ? 42 : 80), 'cake-round-plain');
       this.add.rectangle(1185, barY, 96, 14, 0x878787);
       const bar = this.add.rectangle(1137, barY, 96, 14, 0x97c459).setOrigin(0, 0.5);
@@ -281,7 +279,7 @@ export class LevelScene extends Scene {
     });
     const row: Job[] = [{ kind: 'bin' }];
     if (cupcakePrice) row.push({ kind: 'cupcake' });
-    for (let slot = 0; slot < caseSize; slot++) row.push({ kind: 'case', slot });
+    caseStock.forEach((_, slot) => row.push({ kind: 'case', slot }));
     const width = (400 - 10 * (row.length - 1)) / row.length;
     this.stored = [];
     row.forEach((job, i) => {
@@ -295,7 +293,7 @@ export class LevelScene extends Scene {
   }
 
   private button(x: number, y: number, width: number, height: number, fill: number, job: Job) {
-    this.jobArea(x, y, width, height, job).setFillStyle(fill).setStrokeStyle(2, INK);
+    return this.jobArea(x, y, width, height, job).setFillStyle(fill).setStrokeStyle(2, INK);
   }
 
   private jobArea(x: number, y: number, width: number, height: number, job: Job) {

@@ -45,7 +45,7 @@ function oneGuestHint(level: Level): Hint {
   if (level.ovens[0]) {
     return {
       text: 'Click the oven door. You will wait there until the cake is ready.',
-      targets: [{ kind: 'pickUp' }],
+      targets: [{ kind: 'pickUp', oven: 0 }],
     };
   }
   return {

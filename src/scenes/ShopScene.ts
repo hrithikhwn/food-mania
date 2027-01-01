@@ -1,17 +1,17 @@
 import { Scene } from 'phaser';
-import { UPGRADE_IDS, UPGRADES } from '../data/upgrades';
+import { UPGRADE_IDS, UPGRADES, type UpgradeId } from '../data/upgrades';
 import { buyUpgrade, loadUpgrades, shopMoney } from '../save';
 import { BUTTON, ignoreClicksBriefly, INK, TEXT } from './style';
 
-/** level: the one to offer next, when the player comes from a finished round. */
-export type ShopStart = { level?: number };
+/** level: the one to offer next, when the player comes from a finished round. asking: waits for a second tap to buy. */
+export type ShopStart = { level?: number; asking?: UpgradeId };
 
 export class ShopScene extends Scene {
   constructor() {
     super('shop');
   }
 
-  create({ level }: ShopStart) {
+  create({ level, asking }: ShopStart) {
     ignoreClicksBriefly(this);
     const money = shopMoney();
     const owned = loadUpgrades();
@@ -33,9 +33,10 @@ export class ShopScene extends Scene {
           .text(x, 490, [`$${price}`, `$${price - money} to go`], { ...TEXT, fontSize: '23px', align: 'center', lineSpacing: 6 })
           .setOrigin(0.5);
       } else {
-        this.button(x, 500, `Buy $${price}`, () => {
-          buyUpgrade(id);
-          this.scene.restart({ level });
+        // There are no refunds, so one wrong tap must not buy anything.
+        this.button(x, 500, `${asking === id ? 'Sure?' : 'Buy'} $${price}`, () => {
+          if (asking === id) buyUpgrade(id);
+          this.scene.restart({ level, asking: asking === id ? undefined : id });
         });
       }
     });

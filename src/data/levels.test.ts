@@ -46,15 +46,22 @@ function play(data: LevelData, { guests, pause, matchesSeats }: Player) {
     else if (paying.length > 1 || (paying.length && !inPhase('eating').length)) paying.forEach(click);
     else if (waiting.length) {
       const orders = waiting.map((i) => level.tables[i].guest!);
+      const fromCase: Job[] = [];
+      const toBake = orders.filter(({ shape }) => {
+        const slot = level.displayCase.findIndex((cake, i) => cake?.shape === shape && !fromCase.some((job) => job.kind === 'case' && job.slot === i));
+        if (slot >= 0) fromCase.push({ kind: 'case', slot });
+        return slot < 0;
+      });
       const jobs: Job[] = [
         ...(data.ovens > 1
-          ? [...orders.map(({ shape }): Job => ({ kind: 'bake', shape })), ...orders.map((): Job => ({ kind: 'pickUp' }))]
-          : orders.flatMap(({ shape }): Job[] => [{ kind: 'bake', shape }, { kind: 'pickUp' }])),
+          ? [...toBake.map(({ shape }): Job => ({ kind: 'bake', shape })), ...toBake.map((_, oven): Job => ({ kind: 'pickUp', oven }))]
+          : toBake.flatMap(({ shape }): Job[] => [{ kind: 'bake', shape }, { kind: 'pickUp', oven: 0 }])),
+        ...fromCase,
         ...orders.map(({ colour }): Job => ({ kind: 'frost', colour })),
       ];
       // Cupcakes are handed out while the first cake bakes.
       const kids = [...level.queue, ...waiting.map((i) => level.tables[i].guest!)].filter((g) => g.type === 'kid' && !g.treated);
-      if (data.cupcakePrice && kids.length) jobs.splice(data.ovens > 1 ? orders.length : 1, 0, { kind: 'cupcake' });
+      if (data.cupcakePrice && kids.length) jobs.splice(data.ovens > 1 ? toBake.length : Math.min(1, toBake.length), 0, { kind: 'cupcake' });
       // Past the limit on waiting clicks, a real player adds the last one a moment later.
       level.jobs.push(...jobs);
     }
@@ -73,7 +80,6 @@ test.each(LEVELS)('the goals of $name are fair', (data) => {
 const total = (player: Player, owned: UpgradeId[]) =>
   LEVELS.reduce((sum, data) => sum + play(withUpgrades(data, owned), player).money, 0);
 
-// The automatic players don't know how to use the display case.
-test.each(UPGRADE_IDS.filter((id) => id !== 'displayCase'))('%s is worth buying', (id) => {
+test.each(UPGRADE_IDS)('%s is worth buying', (id) => {
   expect(total(STEADY, [id])).toBeGreaterThan(total(STEADY, []));
 });

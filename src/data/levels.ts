@@ -47,7 +47,7 @@ function level(name: string, goal: number, expertGoal: number, { tables, group, 
     minHearts: 0,
     ovens: 1,
     cupcakePrice: 0,
-    caseSize: 0,
+    caseStock: [],
   };
 }
 
