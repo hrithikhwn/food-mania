@@ -260,3 +260,25 @@ test('the chosen cake is frosted first, then the other one', () => {
   level.frostFirst(0);
   expect(level.toFrost).toEqual([{ shape: 'square' }, { shape: 'round' }]);
 });
+
+test('reports everything the player should hear, once each and in order', () => {
+  const level = start();
+  level.seat(level.queue[0], 0);
+  level.seat(level.queue[0], 1);
+  level.addJob(table(0));
+  level.addJob(table(1));
+  level.addJob({ kind: 'bake', shape: 'round' });
+  level.addJob({ kind: 'pickUp', oven: 0 });
+  level.addJob({ kind: 'bin' });
+  level.addJob({ kind: 'bin' });
+  run(level, 12);
+  expect(level.happened).toEqual([
+    'arrive', 'arrive', 'seat', 'seat', 'order', 'order', 'chain', 'bake', 'ready', 'pickUp', 'bin', 'refuse',
+  ]);
+});
+
+test('a guest who gives up is heard leaving', () => {
+  const level = start([guest('kid')]);
+  run(level, 60);
+  expect(level.happened).toEqual(['arrive', 'leave']);
+});

@@ -13,7 +13,7 @@ new Game({
   type: AUTO,
   width: 1280,
   height: 720,
-  backgroundColor: '#fff1e0',
+  backgroundColor: '#2a1626',
   scale: { mode: Scale.FIT, autoCenter: Scale.CENTER_BOTH },
   scene: [MenuScene, LevelScene, ShopScene],
 });

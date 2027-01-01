@@ -28,7 +28,7 @@ npm run dev
 - 10 levels of two to four minutes, growing from two tables to four, each with a money goal and a harder expert goal. Miss the goal and you retry.
 - 3 cake shapes, 3 frostings, 2 toppings. Carry two items at once.
 - Guests: Regular (balanced), Business person (impatient, tips well), Grandma (patient, tips little), Kid (impatient, calmed by a cupcake from the shop).
-- Upgrades: roller skates, cupcakes, hotter oven, display case, second oven. Shop money is the best round of every level added up, so replaying an easy level earns nothing extra. No level needs an upgrade for its normal goal. Expert goals are set for players who have some.
+- Upgrades: faster wheels, cupcakes, hotter oven, display case, second oven. Shop money is the best round of every level added up, so replaying an easy level earns nothing extra. No level needs an upgrade for its normal goal. Expert goals are set for players who have some.
 - Big click targets, and queued clicks can be cancelled. With two plain cakes in hand, click one in the bottom bar to frost it first.
 
 Not in version 1: story, endless mode, more restaurants, multiplayer, online leaderboards.
@@ -44,6 +44,7 @@ src/
   sim/      rules: guests, hearts, orders, kitchen, chains, money
   scenes/   Menu, Level, Shop
   data/     levels, guests, upgrades (all the balance numbers)
+  art/      the pictures, packed by `python art/draw.py`
   save.ts   progress, stored in the browser
 ```
 
@@ -55,5 +56,5 @@ src/
 - [x] Tutorial: two practice rounds for new players
 - [x] 10 levels, with progress saved in the browser
 - [x] Shop: five upgrades between levels
-- [ ] Art and sound
+- [x] Art and sound
 - [ ] Polish: touch controls, balancing, release

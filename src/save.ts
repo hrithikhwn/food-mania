@@ -3,6 +3,7 @@ import { UPGRADE_IDS, UPGRADES, type UpgradeId } from './data/upgrades';
 const TUTORIAL_KEY = 'food-mania:tutorial-done';
 const RESULTS_KEY = 'food-mania:results';
 const UPGRADES_KEY = 'food-mania:upgrades';
+const MUTED_KEY = 'food-mania:muted';
 
 /** stars: 0 for a missed goal, 1 for the goal, 2 for the expert goal. */
 export type Result = { money: number; stars: number };
@@ -29,6 +30,9 @@ function write(key: string, value: string) {
 
 export const isTutorialDone = () => read(TUTORIAL_KEY) === 'yes';
 export const saveTutorialDone = () => write(TUTORIAL_KEY, 'yes');
+
+export const isMuted = () => read(MUTED_KEY) === 'yes';
+export const saveMuted = (muted: boolean) => write(MUTED_KEY, muted ? 'yes' : 'no');
 
 /** The best result for each level, by its position in the list. Levels never finished are missing. */
 export function loadResults(): (Result | undefined)[] {

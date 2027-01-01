@@ -4,7 +4,7 @@ type Upgrade = { name: string; text: string; price: number; changes: Partial<Lev
 
 /** Bought once in the shop, then kept for every level. No level needs them to reach its goal. */
 export const UPGRADES = {
-  skates: { name: 'Roller skates', text: 'You move much faster.', price: 300, changes: { walkSpeed: 640 } },
+  skates: { name: 'Faster wheels', text: 'You move much faster.', price: 300, changes: { walkSpeed: 640 } },
   displayCase: { name: 'Display case', text: 'Holds two spare cakes. Starts each round full.', price: 400, changes: { caseStock: ['round', 'square'] } },
   cupcakes: { name: 'Cupcakes', text: 'Each kid buys one for $10 and cheers up.', price: 500, changes: { cupcakePrice: 10 } },
   fastOven: { name: 'Hotter oven', text: 'Cakes bake in less time.', price: 600, changes: { bakeTime: 2.5 } },

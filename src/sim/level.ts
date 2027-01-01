@@ -48,6 +48,8 @@ export type LevelData = {
 };
 /** The actions that build a chain. Seating, the bin, cupcakes and the display case never make or break one. */
 type Step = 'order' | 'bake' | 'pickUp' | 'frost' | 'serve' | 'collect';
+/** Something the player should hear. */
+export type Happening = Step | 'chain' | 'arrive' | 'seat' | 'ready' | 'leave' | 'refuse' | 'bin' | 'cupcake' | 'case';
 
 export const MAX_HEARTS = 5;
 export const MAX_CARRY = 2;
@@ -64,6 +66,8 @@ export class Level {
   chain = 0;
   /** Money just earned, for the scene to show and clear. */
   earnings: string[] = [];
+  /** What just happened, for the scene to play and clear. */
+  happened: Happening[] = [];
   notice = '';
   queue: Guest[] = [];
   tables: Table[];
@@ -107,6 +111,7 @@ export class Level {
     this.queue = this.queue.filter((g) => g !== guest);
     table.guest = guest;
     table.phase = 'ordering';
+    this.happened.push('seat');
   }
 
   addJob(job: Job) {
@@ -140,6 +145,7 @@ export class Level {
     if (this.time >= this.noticeEnds) this.notice = '';
     while (this.coming.length && this.coming[0].arrives <= this.time) {
       this.queue.push(this.coming.shift()!);
+      this.happened.push('arrive');
     }
     for (const table of this.tables) {
       if (table.phase !== 'eating') continue;
@@ -147,7 +153,11 @@ export class Level {
       if (table.eatLeft <= 0) table.phase = 'paying';
     }
     this.losePatience(dt);
-    for (const cake of this.ovens) if (cake) cake.bakeLeft = Math.max(0, cake.bakeLeft - dt);
+    for (const cake of this.ovens) {
+      if (!cake?.bakeLeft) continue;
+      cake.bakeLeft = Math.max(0, cake.bakeLeft - dt);
+      if (!cake.bakeLeft) this.happened.push('ready');
+    }
     this.work(dt);
   }
 
@@ -170,7 +180,7 @@ export class Level {
 
   private leave(guest: Guest) {
     this.lost += 1;
-    this.say(`${GUEST_TYPES[guest.type].name} got tired of waiting and left`);
+    this.say(`${GUEST_TYPES[guest.type].name} got tired of waiting and left`, 'leave');
   }
 
   private clear(table: Table) {
@@ -185,6 +195,8 @@ export class Level {
   private extendChain(step: Step) {
     this.chain = step === this.lastStep ? this.chain + 1 : 1;
     this.lastStep = step;
+    this.happened.push(step);
+    if (this.chain > 1) this.happened.push('chain');
     const bonus = (this.chain - 1) * this.data.chainBonus;
     if (bonus) this.earn(bonus, `Chain x${this.chain}`);
   }
@@ -257,6 +269,7 @@ export class Level {
       case 'bin': {
         if (!this.carrying.length) return this.say('You have nothing to throw away');
         this.putDown();
+        this.happened.push('bin');
         return;
       }
       case 'cupcake': {
@@ -265,6 +278,7 @@ export class Level {
           .sort((a, b) => a.hearts - b.hearts);
         if (!kids.length) return this.say('No kid needs a cupcake');
         kids[0].treated = true;
+        this.happened.push('cupcake');
         this.cheerUp(kids[0], CUPCAKE_HEARTS);
         return this.earn(this.data.cupcakePrice, 'Cupcake');
       }
@@ -275,6 +289,7 @@ export class Level {
         // No chain for this: moving one cake in and out would be free money.
         if (stored) this.carrying.push(stored);
         this.displayCase[job.slot] = stored ? null : this.putDown();
+        this.happened.push('case');
         return;
       }
     }
@@ -329,7 +344,8 @@ export class Level {
     );
   }
 
-  private say(text: string) {
+  private say(text: string, why: Happening = 'refuse') {
+    this.happened.push(why);
     this.notice = text;
     this.noticeEnds = this.time + NOTICE_SECONDS;
   }
