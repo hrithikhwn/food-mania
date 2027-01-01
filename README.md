@@ -13,7 +13,7 @@ npm install
 npm run dev
 ```
 
-`npm run build` type-checks and builds to `dist/`. Every push to `main` deploys to GitHub Pages.
+`npm test` runs the game rules tests. `npm run build` type-checks and builds to `dist/`. Every push to `main` runs both, then deploys to GitHub Pages.
 
 ## Design
 
@@ -38,7 +38,7 @@ Not in version 1: story, endless mode, more restaurants, multiplayer, online lea
 Game rules never import Phaser, so they can be tested without graphics.
 
 ```
-Click -> Scene -> Rules (sim) -> Events -> Scene draws, animates, plays sound
+Click -> Scene -> Rules (sim) -> State -> Scene draws, animates, plays sound
 
 src/
   sim/      rules: guests, hearts, orders, kitchen, chains, money
@@ -50,7 +50,7 @@ src/
 ## Roadmap
 
 - [x] Setup: repo, starter project, live link
-- [ ] Playable prototype: one level in plain coloured shapes
+- [x] Playable prototype: one level in plain coloured shapes
 - [ ] Full rules: chains, hearts, goals, all four guests
 - [ ] Progression: shop, saving, 10 levels
 - [ ] Art and sound
