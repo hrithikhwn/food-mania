@@ -1,0 +1,57 @@
+# Food Mania
+
+A browser time-management game: run a small cake diner alone. Seat guests, take orders, then bake, frost and serve every cake yourself before their hearts run out.
+
+Built with TypeScript, [Phaser 4](https://phaser.io) and Vite.
+
+## Run it
+
+Needs Node 24.
+
+```
+npm install
+npm run dev
+```
+
+`npm run build` type-checks and builds to `dist/`. Every push to `main` deploys to GitHub Pages.
+
+## Design
+
+**One colour does three jobs.** A guest's outfit shows their matching seat (bonus money) and the frosting they will order, so you can plan from the queue. The cake shape is only revealed when you take the order.
+
+**Chains work everywhere.** Repeating an action pays more each time, in the kitchen as well as the dining room. Switching actions breaks the chain.
+
+**Seven steps per table:** seat, take order, bake, pick up, frost, serve, collect and clear. Toppings add an eighth in later levels.
+
+### Version 1
+
+- 10 levels of about 3 minutes, each with a money goal and a harder expert goal. Miss the goal and you retry.
+- 3 cake shapes, 3 frostings, 2 toppings. Carry two items at once.
+- Guests: Regular (balanced), Business person (impatient, tips well), Grandma (patient, tips little), Kid (impatient, calmed by a cupcake).
+- Upgrades: faster shoes, second oven, faster oven, cupcake tray, display case.
+- Big click targets, and queued clicks can be cancelled.
+
+Not in version 1: story, endless mode, more restaurants, multiplayer, online leaderboards.
+
+### Architecture
+
+Game rules never import Phaser, so they can be tested without graphics.
+
+```
+Click -> Scene -> Rules (sim) -> Events -> Scene draws, animates, plays sound
+
+src/
+  sim/      rules: guests, hearts, orders, kitchen, chains, money
+  scenes/   Menu, Level, Shop
+  data/     levels, guests, upgrades (all the balance numbers)
+  save.ts   progress, stored in the browser
+```
+
+## Roadmap
+
+- [x] Setup: repo, starter project, live link
+- [ ] Playable prototype: one level in plain coloured shapes
+- [ ] Full rules: chains, hearts, goals, all four guests
+- [ ] Progression: shop, saving, 10 levels
+- [ ] Art and sound
+- [ ] Polish: touch controls, balancing, release
