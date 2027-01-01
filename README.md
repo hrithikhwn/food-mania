@@ -25,7 +25,7 @@ npm run dev
 
 ### Version 1
 
-- 10 levels of about 3 minutes, each with a money goal and a harder expert goal. Miss the goal and you retry.
+- 10 levels of two to four minutes, growing from two tables to four, each with a money goal and a harder expert goal. Miss the goal and you retry.
 - 3 cake shapes, 3 frostings, 2 toppings. Carry two items at once.
 - Guests: Regular (balanced), Business person (impatient, tips well), Grandma (patient, tips little), Kid (impatient, calmed by a cupcake once the shop sells them).
 - Upgrades: faster shoes, second oven, faster oven, cupcake tray, display case.
@@ -53,6 +53,7 @@ src/
 - [x] Playable prototype: one level in plain coloured shapes
 - [x] Full rules: chains, hearts, goals, all four guests
 - [x] Tutorial: two practice rounds for new players
-- [ ] Progression: shop, saving, 10 levels
+- [x] 10 levels, with progress saved in the browser
+- [ ] Shop: upgrades between levels
 - [ ] Art and sound
 - [ ] Polish: touch controls, balancing, release

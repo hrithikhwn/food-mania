@@ -20,6 +20,7 @@ export type Job =
   | { kind: 'frost'; colour: Colour }
   | { kind: 'bin' };
 export type LevelData = {
+  name: string;
   walkSpeed: number;
   bakeTime: number;
   eatTime: number;

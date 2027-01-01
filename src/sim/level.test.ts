@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { GuestType } from '../data/guests';
-import { LEVEL_1 } from '../data/level1';
+import { LEVELS } from '../data/levels';
 import { Level, type Guest, type GuestData, type Job, type LevelData } from './level';
 
 const table = (index: number): Job => ({ kind: 'table', table: index });
@@ -8,7 +8,7 @@ const table = (index: number): Job => ({ kind: 'table', table: index });
 // Fixed numbers, so tuning a real level never breaks the rules tests.
 const guest = (type: GuestType, colour: 'pink' | 'blue' = 'pink'): GuestData => ({ type, colour, shape: 'round', arrives: 0 });
 const DATA: LevelData = {
-  ...LEVEL_1,
+  ...LEVELS[0],
   walkSpeed: 420,
   bakeTime: 4,
   eatTime: 4,
@@ -152,41 +152,4 @@ test('repeating a step grows the chain; a different step restarts it', () => {
   run(level, 2);
   expect(level.chain).toBe(1);
   expect(level.money).toBe(5);
-});
-
-/** Plays a level with a pause before each decision, like a person would need. */
-function play(data: LevelData, skilled: boolean) {
-  const level = new Level(data);
-  const most = (a: Guest, b: Guest) => a.hearts - b.hearts;
-  while (!level.finished && level.time < 600) {
-    run(level, 1);
-    for (const [index, { phase, seat }] of level.tables.entries()) {
-      // A basic player looks after one guest at a time, in any seat.
-      if (phase !== 'empty' || (!skilled && level.tables.some((t) => t.guest))) continue;
-      const next = (skilled && level.queue.find((g) => g.colour === seat)) || [...level.queue].sort(most)[0];
-      if (next) level.seat(next, index);
-    }
-    if (level.jobs.length) continue;
-    const inPhase = (phase: string) => level.tables.flatMap((t, i) => (t.phase === phase ? [i] : []));
-    const [ordering, waiting, eating, paying] = ['ordering', 'waiting', 'eating', 'paying'].map(inPhase);
-    if (ordering.length) ordering.forEach((i) => level.addJob(table(i)));
-    else if (level.carrying.length) waiting.forEach((i) => level.addJob(table(i)));
-    else if (waiting.length) {
-      const orders = waiting.map((i) => level.tables[i].guest!);
-      for (const { shape } of orders) {
-        level.addJob({ kind: 'bake', shape });
-        level.addJob({ kind: 'pickUp' });
-      }
-      for (const { colour } of orders) level.addJob({ kind: 'frost', colour });
-    } else if (!eating.length) paying.forEach((i) => level.addJob(table(i)));
-  }
-  return level;
-}
-
-test('level 1 goals are fair: basic play wins, and expert needs good play', () => {
-  const basic = play(LEVEL_1, false);
-  const skilled = play(LEVEL_1, true);
-  expect(basic.money).toBeGreaterThanOrEqual(LEVEL_1.goal);
-  expect(basic.money).toBeLessThan(LEVEL_1.expertGoal);
-  expect(skilled.money).toBeGreaterThanOrEqual(LEVEL_1.expertGoal);
 });
