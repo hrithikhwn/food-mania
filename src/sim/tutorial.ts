@@ -42,7 +42,7 @@ function oneGuestHint(level: Level): Hint {
       targets: [{ kind: 'frost', colour }],
     };
   }
-  if (level.oven) {
+  if (level.ovens[0]) {
     return {
       text: 'Click the oven door. You will wait there until the cake is ready.',
       targets: [{ kind: 'pickUp' }],

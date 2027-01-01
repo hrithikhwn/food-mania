@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { Level, MAX_CARRY, type Job, type LevelData } from '../sim/level';
 import { LEVELS } from './levels';
+import { UPGRADE_IDS, withUpgrades, type UpgradeId } from './upgrades';
 
 /** guests: how many they look after at once. pause: seconds they think before each decision. */
 type Player = { guests: number; pause: number; matchesSeats: boolean };
@@ -46,10 +47,16 @@ function play(data: LevelData, { guests, pause, matchesSeats }: Player) {
     else if (waiting.length) {
       const orders = waiting.map((i) => level.tables[i].guest!);
       const jobs: Job[] = [
-        ...orders.flatMap(({ shape }): Job[] => [{ kind: 'bake', shape }, { kind: 'pickUp' }]),
+        ...(data.ovens > 1
+          ? [...orders.map(({ shape }): Job => ({ kind: 'bake', shape })), ...orders.map((): Job => ({ kind: 'pickUp' }))]
+          : orders.flatMap(({ shape }): Job[] => [{ kind: 'bake', shape }, { kind: 'pickUp' }])),
         ...orders.map(({ colour }): Job => ({ kind: 'frost', colour })),
       ];
-      jobs.forEach((job) => level.addJob(job));
+      // Cupcakes are handed out while the first cake bakes.
+      const kids = [...level.queue, ...waiting.map((i) => level.tables[i].guest!)].filter((g) => g.type === 'kid' && !g.treated);
+      if (data.cupcakePrice && kids.length) jobs.splice(data.ovens > 1 ? orders.length : 1, 0, { kind: 'cupcake' });
+      // Past the limit on waiting clicks, a real player adds the last one a moment later.
+      level.jobs.push(...jobs);
     }
   }
   return level;
@@ -61,4 +68,12 @@ test.each(LEVELS)('the goals of $name are fair', (data) => {
   // Serving one guest at a time is enough to learn on, but not for long.
   const wins = play(data, ONE_BY_ONE).money >= data.goal;
   expect(wins).toBe(LEVELS.indexOf(data) < 2);
+});
+
+const total = (player: Player, owned: UpgradeId[]) =>
+  LEVELS.reduce((sum, data) => sum + play(withUpgrades(data, owned), player).money, 0);
+
+// The automatic players don't know how to use the display case.
+test.each(UPGRADE_IDS.filter((id) => id !== 'displayCase'))('%s is worth buying', (id) => {
+  expect(total(STEADY, [id])).toBeGreaterThan(total(STEADY, []));
 });

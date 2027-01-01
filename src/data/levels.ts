@@ -45,6 +45,9 @@ function level(name: string, goal: number, expertGoal: number, { tables, group, 
     seatBonus: 5,
     chainBonus: 5,
     minHearts: 0,
+    ovens: 1,
+    cupcakePrice: 0,
+    caseSize: 0,
   };
 }
 

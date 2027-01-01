@@ -1,7 +1,8 @@
 import { type GameObjects, Geom, type Input, Math as PhaserMath, Scene } from 'phaser';
 import { GUEST_TYPES, type GuestType } from '../data/guests';
 import { LEVELS } from '../data/levels';
-import { isTutorialDone, saveResult, saveTutorialDone } from '../save';
+import { withUpgrades } from '../data/upgrades';
+import { isTutorialDone, loadUpgrades, saveResult, saveTutorialDone, shopMoney } from '../save';
 import { Level, MAX_CARRY, MAX_HEARTS, type Cake, type Colour, type Guest, type Job, type Shape } from '../sim/level';
 import { LESSONS } from '../sim/tutorial';
 import { BUTTON, ignoreClicksBriefly, INK, LIGHT_TEXT, TEXT, upright } from './style';
@@ -29,6 +30,12 @@ const TYPES = Object.keys(GUEST_TYPES) as GuestType[];
 /** A tutorial lesson or a real level, by its position in the list. */
 export type LevelStart = { lesson: number } | { level: number };
 type PanelButton = [label: string, onClick: () => void];
+type OvenView = {
+  door: GameObjects.Rectangle;
+  cake: GameObjects.Image;
+  bar: GameObjects.Rectangle;
+  ready: GameObjects.Text;
+};
 type GuestView = { image: GameObjects.Image; name: GameObjects.Text; hearts: GameObjects.Text };
 
 const guestTexture = (guest: Guest) => `guest-${guest.type}-${guest.colour}`;
@@ -47,6 +54,10 @@ function jobLabel(job: Job) {
       return job.colour === 'pink' ? 'Pink' : 'Blue';
     case 'bin':
       return 'Bin';
+    case 'cupcake':
+      return 'Treat';
+    case 'case':
+      return `Case ${job.slot + 1}`;
   }
 }
 
@@ -68,9 +79,8 @@ export class LevelScene extends Scene {
   private onTray!: GameObjects.Image[];
   private arms!: GameObjects.Rectangle[];
   private carried = 0;
-  private ovenCake!: GameObjects.Image;
-  private ovenBar!: GameObjects.Rectangle;
-  private ovenReady!: GameObjects.Text;
+  private ovens!: OvenView[];
+  private stored!: GameObjects.Image[];
   private chips!: { text: GameObjects.Text; job?: Job }[];
   private money!: GameObjects.Text;
   private chain!: GameObjects.Text;
@@ -88,7 +98,9 @@ export class LevelScene extends Scene {
   }
 
   create() {
-    this.level = new Level(this.lesson === undefined ? LEVELS[this.number] : LESSONS[this.lesson].data);
+    this.level = new Level(
+      this.lesson === undefined ? withUpgrades(LEVELS[this.number], loadUpgrades()) : LESSONS[this.lesson].data,
+    );
     this.areas = new Map();
     this.guests = new Map();
     this.dragged = undefined;
@@ -142,6 +154,11 @@ export class LevelScene extends Scene {
         g.generateTexture(cakeTexture({ shape, frosting }), 60, 60).clear();
       }
     }
+    g.fillStyle(0xfff1e0).lineStyle(2, INK).fillCircle(30, 24, 17).strokeCircle(30, 24, 17);
+    g.fillStyle(0xd9303e).fillCircle(30, 8, 5).strokeCircle(30, 8, 5);
+    const paper = [[12, 28], [48, 28], [42, 52], [18, 52]].map(([x, y]) => new PhaserMath.Vector2(x, y));
+    g.fillStyle(0x97c459).fillPoints(paper, true).strokePoints(paper, true);
+    g.generateTexture('cupcake', 60, 60).clear();
     g.destroy();
   }
 
@@ -240,21 +257,41 @@ export class LevelScene extends Scene {
       this.add.image(x, 190, cakeTexture({ shape }));
       this.add.text(x, 248, shape === 'round' ? 'Round' : 'Square', TEXT).setOrigin(0.5);
     });
+    // One click area for every oven: the cake that is ready first is picked up first.
     this.button(1185, 190, 120, 190, 0x444444, { kind: 'pickUp' });
-    this.ovenCake = this.add.image(1185, 170, 'cake-round-plain');
-    this.add.rectangle(1185, 250, 96, 14, 0x878787);
-    this.ovenBar = this.add.rectangle(1137, 250, 96, 14, 0x97c459).setOrigin(0, 0.5);
-    this.ovenReady = this.add
-      .text(1185, 250, 'Ready!', { ...TEXT, fontSize: '24px', fontStyle: 'bold', backgroundColor: '#97c459', padding: { x: 8, y: 6 } })
-      .setOrigin(0.5);
+    const { ovens, cupcakePrice, caseSize } = this.level.data;
+    const height = 190 / ovens;
+    this.ovens = Array.from({ length: ovens }, (_, i) => {
+      const y = 95 + (i + 0.5) * height;
+      const barY = y + height / 2 - (ovens > 1 ? 18 : 35);
+      const door = this.add.rectangle(1185, y, 120, height, 0x444444).setStrokeStyle(2, INK);
+      const cake = this.add.image(1185, barY - (ovens > 1 ? 42 : 80), 'cake-round-plain');
+      this.add.rectangle(1185, barY, 96, 14, 0x878787);
+      const bar = this.add.rectangle(1137, barY, 96, 14, 0x97c459).setOrigin(0, 0.5);
+      const ready = this.add
+        .text(1185, barY, 'Ready!', { ...TEXT, fontSize: '24px', fontStyle: 'bold', backgroundColor: '#97c459', padding: { x: 8, y: 2 } })
+        .setOrigin(0.5);
+      return { door, cake, bar, ready };
+    });
     COLOURS.forEach((colour, i) => {
       const x = 965 + i * 190;
       this.button(x, 425, 176, 120, 0xffffff, { kind: 'frost', colour });
       this.add.image(x, 405, cakeTexture({ shape: 'square', frosting: colour }));
       this.add.text(x, 460, colour === 'pink' ? 'Pink' : 'Blue', TEXT).setOrigin(0.5);
     });
-    this.button(1060, 565, 400, 90, 0xb3b3b3, { kind: 'bin' });
-    this.add.text(1060, 565, 'Bin', TEXT).setOrigin(0.5);
+    const row: Job[] = [{ kind: 'bin' }];
+    if (cupcakePrice) row.push({ kind: 'cupcake' });
+    for (let slot = 0; slot < caseSize; slot++) row.push({ kind: 'case', slot });
+    const width = (400 - 10 * (row.length - 1)) / row.length;
+    this.stored = [];
+    row.forEach((job, i) => {
+      const x = 860 + width / 2 + i * (width + 10);
+      const isBin = job.kind === 'bin';
+      this.button(x, 565, width, 90, isBin ? 0xb3b3b3 : 0xffffff, job);
+      this.add.text(x, isBin ? 565 : 594, jobLabel(job), isBin ? TEXT : { ...TEXT, fontSize: '22px' }).setOrigin(0.5);
+      if (job.kind === 'cupcake') this.add.image(x, 552, 'cupcake');
+      if (job.kind === 'case') this.stored.push(this.add.image(x, 551, 'cake-round-plain'));
+    });
   }
 
   private button(x: number, y: number, width: number, height: number, fill: number, job: Job) {
@@ -277,7 +314,9 @@ export class LevelScene extends Scene {
     const arms = CARRY_SLOTS.map((_, i) => this.add.rectangle(i ? 37 : -37, -24, 10, 76, 0xf5c4b3).setStrokeStyle(2, INK));
     this.tray = this.add.ellipse(0, -64, 120, 20, 0xe4e4e4).setStrokeStyle(2, INK);
     this.onTray = CARRY_SLOTS.map((_, i) => this.add.image(i ? 27 : -27, -90, 'cake-round-plain'));
-    this.player = this.add.container(0, 0, [body, head, label, ...arms, this.tray, ...this.onTray]).setDepth(5);
+    const skating = this.lesson === undefined && this.level.data.walkSpeed > LEVELS[this.number].walkSpeed;
+    const wheels = skating ? [-24, -8, 8, 24].map((x) => this.add.circle(x, 60, 6, 0xd9303e).setStrokeStyle(2, INK)) : [];
+    this.player = this.add.container(0, 0, [...wheels, body, head, label, ...arms, this.tray, ...this.onTray]).setDepth(5);
     this.arms = arms;
   }
 
@@ -424,20 +463,28 @@ export class LevelScene extends Scene {
   }
 
   private showKitchen() {
-    const { oven, player } = this.level;
+    const { ovens, displayCase, player } = this.level;
     this.player.setPosition(player.x, player.y);
-    const ready = oven?.bakeLeft === 0;
-    this.ovenCake.setVisible(!!oven);
-    this.ovenBar.setVisible(!!oven);
-    // A finished cake lights the oven and pulses until someone picks it up.
-    this.areas.get(jobLabel({ kind: 'pickUp' }))!.setFillStyle(ready ? 0xffd98a : 0x444444);
-    this.ovenReady.setVisible(ready);
-    const scale = ready ? 1 + 0.1 * Math.sin(this.time.now / 130) : 1;
-    this.ovenCake.setScale(scale);
-    this.ovenReady.setScale(scale);
-    if (!oven) return;
-    this.ovenCake.setTexture(cakeTexture({ shape: oven.shape }));
-    this.ovenBar.scaleX = 1 - oven.bakeLeft / this.level.data.bakeTime;
+    this.ovens.forEach(({ door, cake, bar, ready }, i) => {
+      const baking = ovens[i];
+      const isReady = baking?.bakeLeft === 0;
+      cake.setVisible(!!baking);
+      bar.setVisible(!!baking);
+      // A finished cake lights the oven and pulses until someone picks it up.
+      door.setFillStyle(isReady ? 0xffd98a : 0x444444);
+      ready.setVisible(isReady);
+      const scale = isReady ? 1 + 0.1 * Math.sin(this.time.now / 130) : 1;
+      cake.setScale(scale);
+      ready.setScale(scale);
+      if (!baking) return;
+      cake.setTexture(cakeTexture({ shape: baking.shape }));
+      bar.scaleX = 1 - baking.bakeLeft / this.level.data.bakeTime;
+    });
+    this.stored.forEach((image, slot) => {
+      const cake = displayCase[slot];
+      image.setVisible(!!cake);
+      if (cake) image.setTexture(cakeTexture(cake));
+    });
   }
 
   private showBars() {
@@ -509,12 +556,15 @@ export class LevelScene extends Scene {
       `You made $${money}`,
       `Goal $${data.goal}, expert goal $${data.expertGoal}`,
       `${served} served, ${lost} left without paying`,
+      `You have $${shopMoney()} to spend in the shop`,
     ];
+    const hasNext = stars > 0 && level + 1 < LEVELS.length;
     const buttons: PanelButton[] = [
       [stars ? 'Play again' : 'Try again', () => this.play({ level })],
+      ['Shop', () => this.scene.start('shop', { level: hasNext ? level + 1 : level })],
       ['Levels', () => this.showMenu()],
     ];
-    if (stars && level + 1 < LEVELS.length) buttons.unshift(['Next level', () => this.play({ level: level + 1 })]);
+    if (hasNext) buttons.unshift(['Next level', () => this.play({ level: level + 1 })]);
     this.showPanel(['Goal missed', 'Goal reached', 'Expert goal reached'][stars], lines, buttons);
   }
 
@@ -522,12 +572,12 @@ export class LevelScene extends Scene {
     ignoreClicksBriefly(this);
     // Interactive so that clicks can't reach the level underneath.
     this.add.rectangle(640, 360, 1280, 720, INK, 0.7).setInteractive().setDepth(20);
-    this.add.rectangle(640, 360, 740, 360, 0xfff1e0).setStrokeStyle(4, INK).setDepth(20);
-    this.add.text(640, 240, title, { ...TEXT, fontSize: '36px' }).setOrigin(0.5).setDepth(20);
-    this.add.text(640, 335, lines, { ...TEXT, align: 'center', lineSpacing: 10 }).setOrigin(0.5).setDepth(20);
+    this.add.rectangle(640, 360, 900, 360, 0xfff1e0).setStrokeStyle(4, INK).setDepth(20);
+    this.add.text(640, 222, title, { ...TEXT, fontSize: '36px' }).setOrigin(0.5).setDepth(20);
+    this.add.text(640, 335, lines, { ...TEXT, align: 'center', lineSpacing: 4 }).setOrigin(0.5).setDepth(20);
     buttons.forEach(([label, onClick], i) => {
       this.add
-        .text(640 + (i - (buttons.length - 1) / 2) * 225, 455, label, BUTTON)
+        .text(640 + (i - (buttons.length - 1) / 2) * 215, 460, label, BUTTON)
         .setOrigin(0.5)
         .setDepth(20)
         .setInteractive({ useHandCursor: true })

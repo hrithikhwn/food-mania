@@ -52,3 +52,25 @@ test('blocked storage still remembers until the page closes', async () => {
   expect(save.isTutorialDone()).toBe(true);
   expect(save.isUnlocked(1)).toBe(true);
 });
+
+test('an upgrade is bought once, only with enough money, and kept after a reload', async () => {
+  const save = await reload();
+  save.saveResult(0, { money: 299, stars: 1 });
+  save.buyUpgrade('skates');
+  expect(save.loadUpgrades()).toEqual([]);
+  save.saveResult(0, { money: 350, stars: 1 });
+  save.buyUpgrade('skates');
+  save.buyUpgrade('skates');
+  // A worse replay adds nothing and takes nothing away.
+  save.saveResult(0, { money: 100, stars: 0 });
+  const later = await reload();
+  expect([later.loadUpgrades(), later.shopMoney()]).toEqual([['skates'], 50]);
+});
+
+test.each(['not json', '{}', 'null', '["rocket", 7, null]'])('damaged upgrades %s are ignored', async (text) => {
+  stored.set('food-mania:upgrades', text);
+  const save = await reload();
+  expect(save.loadUpgrades()).toEqual([]);
+  save.saveResult(0, { money: 400, stars: 1 });
+  expect(save.shopMoney()).toBe(400);
+});
