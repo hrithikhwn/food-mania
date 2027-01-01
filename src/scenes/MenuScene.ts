@@ -1,6 +1,6 @@
 import { Scene } from 'phaser';
 import { LEVELS } from '../data/levels';
-import { isTutorialDone, isUnlocked, loadResults } from '../save';
+import { isTutorialDone, isUnlocked, loadResults, shopMoney } from '../save';
 import type { LevelStart } from './LevelScene';
 import { BUTTON, ignoreClicksBriefly, INK, TEXT } from './style';
 
@@ -35,11 +35,12 @@ export class MenuScene extends Scene {
         .setOrigin(0.5);
       if (open) card.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.play({ level }));
     });
-    this.add
-      .text(640, 655, 'Tutorial', BUTTON)
-      .setOrigin(0.5)
-      .setInteractive({ useHandCursor: true })
-      .on('pointerdown', () => this.play({ lesson: 0 }));
+    this.button(500, 'Tutorial', () => this.play({ lesson: 0 }));
+    this.button(780, `Shop: $${shopMoney()}`, () => this.scene.start('shop', {}));
+  }
+
+  private button(x: number, label: string, onClick: () => void) {
+    this.add.text(x, 655, label, BUTTON).setOrigin(0.5).setInteractive({ useHandCursor: true }).on('pointerdown', onClick);
   }
 
   private play(start: LevelStart) {

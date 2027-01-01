@@ -6,7 +6,8 @@ export type Point = { x: number; y: number };
 export type Cake = { shape: Shape; frosting?: Colour };
 /** A guest always orders frosting in their outfit colour. */
 export type GuestData = { type: GuestType; colour: Colour; shape: Shape; arrives: number };
-export type Guest = GuestData & { hearts: number };
+/** treated: has had their one cupcake. */
+export type Guest = GuestData & { hearts: number; treated?: boolean };
 export type Table = {
   seat: Colour;
   phase: 'empty' | 'ordering' | 'waiting' | 'eating' | 'paying';
@@ -16,9 +17,11 @@ export type Table = {
 export type Job =
   | { kind: 'table'; table: number }
   | { kind: 'bake'; shape: Shape }
-  | { kind: 'pickUp' }
+  | { kind: 'pickUp'; oven: number }
   | { kind: 'frost'; colour: Colour }
-  | { kind: 'bin' };
+  | { kind: 'bin' }
+  | { kind: 'cupcake' }
+  | { kind: 'case'; slot: number };
 export type LevelData = {
   name: string;
   walkSpeed: number;
@@ -32,18 +35,26 @@ export type LevelData = {
   expertGoal: number;
   /** Hearts never drop below this. Anything above 0 means nobody leaves. */
   minHearts: number;
+  /** How many cakes can bake at once. */
+  ovens: number;
+  /** What a kid pays for a cupcake. 0 means there are none. */
+  cupcakePrice: number;
+  /** The plain cakes in the display case when the doors open, one per slot. Empty means there is no case. */
+  caseStock: Shape[];
   start: Point;
   spots: { tables: Point[]; oven: Point; frosting: Point; bin: Point };
   seats: Colour[];
   guests: GuestData[];
 };
-/** The actions that build a chain. Seating and the bin never make or break one. */
+/** The actions that build a chain. Seating, the bin, cupcakes and the display case never make or break one. */
 type Step = 'order' | 'bake' | 'pickUp' | 'frost' | 'serve' | 'collect';
 
 export const MAX_HEARTS = 5;
 export const MAX_CARRY = 2;
 export const MAX_JOBS = 6;
+const CUPCAKE_HEARTS = 3;
 const NOTICE_SECONDS = 2.5;
+const DOUBLE_TAP_SECONDS = 0.4;
 
 export class Level {
   time = 0;
@@ -56,18 +67,23 @@ export class Level {
   notice = '';
   queue: Guest[] = [];
   tables: Table[];
-  oven: { shape: Shape; bakeLeft: number } | null = null;
+  ovens: ({ shape: Shape; bakeLeft: number } | null)[];
+  displayCase: (Cake | null)[];
   carrying: Cake[] = [];
   jobs: Job[] = [];
   player: Point;
   private coming: Guest[];
   private lastStep?: Step;
   private noticeEnds = 0;
+  private chosen?: Cake;
+  private lastCaseTap = { slot: -1, time: 0 };
 
   constructor(readonly data: LevelData) {
     this.player = { ...data.start };
     this.coming = data.guests.map((guest) => ({ ...guest, hearts: MAX_HEARTS }));
     this.tables = data.seats.map((seat) => ({ seat, phase: 'empty', eatLeft: 0 }));
+    this.ovens = Array(data.ovens).fill(null);
+    this.displayCase = data.caseStock.map((shape) => ({ shape }));
   }
 
   get finished() {
@@ -94,8 +110,25 @@ export class Level {
   }
 
   addJob(job: Job) {
+    if (job.kind === 'case') {
+      // The second half of a double-tap would undo the first.
+      const { slot, time } = this.lastCaseTap;
+      if (slot === job.slot && this.time - time < DOUBLE_TAP_SECONDS) return;
+      this.lastCaseTap = { slot: job.slot, time: this.time };
+    }
     if (this.jobs.length >= MAX_JOBS) return this.say('Too many clicks waiting');
     this.jobs.push(job);
+  }
+
+  /** The plain cakes in the player's hands, the one to frost next first. */
+  get toFrost() {
+    return this.carrying.filter((cake) => !cake.frosting).sort((a, b) => Number(b === this.chosen) - Number(a === this.chosen));
+  }
+
+  /** Works at once, so it also changes a frosting click that is still waiting. */
+  frostFirst(slot: number) {
+    const cake = this.carrying[slot];
+    if (cake && !cake.frosting) this.chosen = cake;
   }
 
   cancelJob(job: Job) {
@@ -114,7 +147,7 @@ export class Level {
       if (table.eatLeft <= 0) table.phase = 'paying';
     }
     this.losePatience(dt);
-    if (this.oven) this.oven.bakeLeft = Math.max(0, this.oven.bakeLeft - dt);
+    for (const cake of this.ovens) if (cake) cake.bakeLeft = Math.max(0, cake.bakeLeft - dt);
     this.work(dt);
   }
 
@@ -145,8 +178,8 @@ export class Level {
     table.guest = undefined;
   }
 
-  private cheerUp(guest: Guest) {
-    guest.hearts = Math.min(MAX_HEARTS, guest.hearts + 1);
+  private cheerUp(guest: Guest, hearts = 1) {
+    guest.hearts = Math.min(MAX_HEARTS, guest.hearts + hearts);
   }
 
   private extendChain(step: Step) {
@@ -176,7 +209,7 @@ export class Level {
       this.player = { ...spot };
       seconds -= walkTime;
       // Clicking the oven early means waiting there for the cake.
-      if (job.kind === 'pickUp' && this.oven && this.oven.bakeLeft > 0) return;
+      if (job.kind === 'pickUp' && (this.ovens[job.oven]?.bakeLeft ?? 0) > 0) return;
       this.jobs.shift();
       this.perform(job);
     }
@@ -193,6 +226,8 @@ export class Level {
       case 'frost':
         return spots.frosting;
       case 'bin':
+      case 'cupcake':
+      case 'case':
         return spots.bin;
     }
   }
@@ -202,29 +237,53 @@ export class Level {
       case 'table':
         return this.useTable(this.tables[job.table]);
       case 'bake':
-        if (this.oven) return this.say('The oven is full');
-        this.oven = { shape: job.shape, bakeLeft: this.data.bakeTime };
+        if (!this.ovens.includes(null)) return this.say('The oven is full');
+        this.ovens[this.ovens.indexOf(null)] = { shape: job.shape, bakeLeft: this.data.bakeTime };
         return this.extendChain('bake');
-      case 'pickUp':
-        if (!this.oven) return this.say('The oven is empty');
+      case 'pickUp': {
+        const cake = this.ovens[job.oven];
+        if (!cake) return this.say('The oven is empty');
         if (this.carrying.length >= MAX_CARRY) return this.say('Your hands are full');
-        this.carrying.push({ shape: this.oven.shape });
-        this.oven = null;
+        this.carrying.push({ shape: cake.shape });
+        this.ovens[job.oven] = null;
         return this.extendChain('pickUp');
+      }
       case 'frost': {
-        const plain = this.carrying.find((cake) => !cake.frosting);
+        const [plain] = this.toFrost;
         if (!plain) return this.say('You have no plain cake to frost');
         plain.frosting = job.colour;
         return this.extendChain('frost');
       }
       case 'bin': {
         if (!this.carrying.length) return this.say('You have nothing to throw away');
-        // Throw away a cake nobody is waiting for before one that somebody is.
-        const unwanted = this.carrying.findIndex((cake) => !this.isWanted(cake));
-        this.carrying.splice(Math.max(unwanted, 0), 1);
+        this.putDown();
+        return;
+      }
+      case 'cupcake': {
+        const kids = [...this.queue, ...this.tables.flatMap(({ phase, guest }) => (guest && phase !== 'eating' ? [guest] : []))]
+          .filter((guest) => guest.type === 'kid' && !guest.treated)
+          .sort((a, b) => a.hearts - b.hearts);
+        if (!kids.length) return this.say('No kid needs a cupcake');
+        kids[0].treated = true;
+        this.cheerUp(kids[0], CUPCAKE_HEARTS);
+        return this.earn(this.data.cupcakePrice, 'Cupcake');
+      }
+      case 'case': {
+        const stored = this.displayCase[job.slot];
+        if (!stored && !this.carrying.length) return this.say('You have no cake to put there');
+        if (stored && this.carrying.length >= MAX_CARRY) return this.say('Your hands are full');
+        // No chain for this: moving one cake in and out would be free money.
+        if (stored) this.carrying.push(stored);
+        this.displayCase[job.slot] = stored ? null : this.putDown();
         return;
       }
     }
+  }
+
+  /** Lets go of a cake nobody is waiting for before one that somebody is. */
+  private putDown() {
+    const unwanted = this.carrying.findIndex((cake) => !this.isWanted(cake));
+    return this.carrying.splice(Math.max(unwanted, 0), 1)[0];
   }
 
   private useTable(table: Table) {

@@ -42,10 +42,10 @@ function oneGuestHint(level: Level): Hint {
       targets: [{ kind: 'frost', colour }],
     };
   }
-  if (level.oven) {
+  if (level.ovens[0]) {
     return {
       text: 'Click the oven door. You will wait there until the cake is ready.',
-      targets: [{ kind: 'pickUp' }],
+      targets: [{ kind: 'pickUp', oven: 0 }],
     };
   }
   return {
@@ -68,6 +68,9 @@ function twoGuestHint(level: Level): Hint {
     };
   }
   if (level.carrying.some((cake) => !level.isWanted(cake))) return BIN_HINT;
+  if (level.toFrost.length > 1) {
+    return { text: 'The yellow box below is frosted first. Click the other cake to change that.', targets: [] };
+  }
   if (tablesIn('waiting').length) {
     return {
       text: 'You can carry two cakes and click ahead. Bake, frost and serve both.',

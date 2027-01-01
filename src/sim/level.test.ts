@@ -34,7 +34,7 @@ test('one guest goes through all seven steps, with clicks queued ahead', () => {
   level.seat(level.queue[0], 0);
   level.addJob(table(0));
   level.addJob({ kind: 'bake', shape: 'round' });
-  level.addJob({ kind: 'pickUp' });
+  level.addJob({ kind: 'pickUp', oven: 0 });
   level.addJob({ kind: 'frost', colour: 'pink' });
   level.addJob(table(0));
   run(level, 8);
@@ -85,11 +85,11 @@ test('a full oven keeps its cake, and full hands leave it there', () => {
   level.addJob({ kind: 'bake', shape: 'round' });
   level.addJob({ kind: 'bake', shape: 'square' });
   run(level, 6);
-  expect(level.oven?.shape).toBe('round');
+  expect(level.ovens[0]?.shape).toBe('round');
   level.carrying = [{ shape: 'square' }, { shape: 'square' }];
-  level.addJob({ kind: 'pickUp' });
+  level.addJob({ kind: 'pickUp', oven: 0 });
   run(level, 1);
-  expect(level.oven?.shape).toBe('round');
+  expect(level.ovens[0]?.shape).toBe('round');
   expect(level.carrying).toHaveLength(2);
 });
 
@@ -99,7 +99,7 @@ test('a cancelled click is never carried out', () => {
   level.addJob(bake);
   level.cancelJob(bake);
   run(level, 2);
-  expect(level.oven).toBeNull();
+  expect(level.ovens[0]).toBeNull();
 });
 
 test.each([
@@ -163,4 +163,100 @@ test('repeating a step grows the chain; a different step restarts it', () => {
   run(level, 2);
   expect(level.chain).toBe(1);
   expect(level.money).toBe(5);
+});
+
+test('two ovens bake at once, and each gives its own cake', () => {
+  const level = new Level({ ...DATA, ovens: 2 });
+  for (const shape of ['round', 'square', 'round'] as const) level.addJob({ kind: 'bake', shape });
+  run(level, 1);
+  expect(level.notice).toBe('The oven is full');
+  run(level, 5);
+  // Both are ready. The second oven holds the square cake.
+  level.addJob({ kind: 'pickUp', oven: 1 });
+  level.addJob({ kind: 'pickUp', oven: 1 });
+  run(level, 0.1);
+  expect(level.carrying).toEqual([{ shape: 'square' }]);
+  expect(level.ovens.map((cake) => cake?.shape)).toEqual(['round', undefined]);
+  expect(level.notice).toBe('The oven is empty');
+});
+
+test('a cupcake cheers up the least patient kid, once each, pays for it and leaves the chain alone', () => {
+  const level = new Level({ ...DATA, cupcakePrice: 10, guests: [guest('business'), guest('kid'), guest('kid', 'blue')] });
+  level.update(0);
+  const [business, kid, other] = level.queue;
+  [business.hearts, kid.hearts, other.hearts] = [1.5, 3, 1.5];
+  level.chain = 2;
+  for (let i = 0; i < 3; i++) level.addJob({ kind: 'cupcake' });
+  run(level, 1);
+  expect(business.hearts).toBeLessThan(1.5);
+  expect(other.hearts).toBeGreaterThan(4);
+  expect(kid.hearts).toBeGreaterThan(4);
+  expect(level.notice).toBe('No kid needs a cupcake');
+  expect(level.money).toBe(20);
+  expect(level.chain).toBe(2);
+});
+
+test('the display case keeps a spare cake and gives it back', () => {
+  const level = new Level({ ...DATA, caseStock: ['round', 'square'] });
+  expect(level.displayCase).toEqual([{ shape: 'round' }, { shape: 'square' }]);
+  level.displayCase = [null, null];
+  const click = (slot: number) => {
+    level.addJob({ kind: 'case', slot });
+    run(level, 1);
+  };
+  const [spare, plain] = [{ shape: 'square', frosting: 'blue' } as const, { shape: 'round' } as const];
+  level.carrying = [{ ...spare }];
+  click(1);
+  expect([level.carrying, level.displayCase]).toEqual([[], [null, spare]]);
+  level.carrying = [{ ...plain }, { ...plain }];
+  click(1);
+  expect(level.notice).toBe('Your hands are full');
+  expect(level.displayCase[1]).toEqual(spare);
+  level.carrying.pop();
+  click(1);
+  expect([level.carrying, level.displayCase]).toEqual([[plain, spare], [null, null]]);
+  level.carrying = [];
+  click(0);
+  expect(level.notice).toBe('You have no cake to put there');
+});
+
+test('moving a cake in and out of the display case earns nothing', () => {
+  const level = new Level({ ...DATA, caseStock: ['round', 'square'] });
+  for (let i = 0; i < 20; i++) {
+    level.addJob({ kind: 'case', slot: i % 2 });
+    run(level, 1);
+  }
+  expect(level.money).toBe(0);
+});
+
+test('a double-tap on the display case counts once, a later tap counts again', () => {
+  const level = new Level({ ...DATA, caseStock: ['round'] });
+  level.player = { ...DATA.spots.bin };
+  const tap = (wait: number) => {
+    level.addJob({ kind: 'case', slot: 0 });
+    run(level, wait);
+  };
+  run(level, 1);
+  tap(0.15);
+  tap(1);
+  expect(level.carrying).toEqual([{ shape: 'round' }]);
+  tap(1);
+  expect(level.displayCase).toEqual([{ shape: 'round' }]);
+});
+
+test('the chosen cake is frosted first, then the other one', () => {
+  const level = new Level(DATA);
+  level.carrying = [{ shape: 'round' }, { shape: 'square' }];
+  level.frostFirst(1);
+  level.frostFirst(5);
+  for (const colour of ['pink', 'blue'] as const) level.addJob({ kind: 'frost', colour });
+  run(level, 5);
+  expect(level.carrying).toEqual([
+    { shape: 'round', frosting: 'blue' },
+    { shape: 'square', frosting: 'pink' },
+  ]);
+  // A frosted cake can't be chosen, and the choice is used up.
+  level.carrying = [{ shape: 'round', frosting: 'pink' }, { shape: 'square' }, { shape: 'round' }];
+  level.frostFirst(0);
+  expect(level.toFrost).toEqual([{ shape: 'square' }, { shape: 'round' }]);
 });

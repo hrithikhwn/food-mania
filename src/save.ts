@@ -1,5 +1,8 @@
+import { UPGRADE_IDS, UPGRADES, type UpgradeId } from './data/upgrades';
+
 const TUTORIAL_KEY = 'food-mania:tutorial-done';
 const RESULTS_KEY = 'food-mania:results';
+const UPGRADES_KEY = 'food-mania:upgrades';
 
 /** stars: 0 for a missed goal, 1 for the goal, 2 for the expert goal. */
 export type Result = { money: number; stars: number };
@@ -49,3 +52,25 @@ export function saveResult(level: number, { money, stars }: Result) {
 
 /** A level opens once the goal of the one before it has been reached. */
 export const isUnlocked = (level: number) => level === 0 || (loadResults()[level - 1]?.stars ?? 0) > 0;
+
+export function loadUpgrades(): UpgradeId[] {
+  try {
+    const saved: unknown = JSON.parse(read(UPGRADES_KEY) ?? '[]');
+    return Array.isArray(saved) ? UPGRADE_IDS.filter((id) => saved.includes(id)) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** The best money of every level added up, minus what was spent. Replaying a level only adds what it improves. */
+export function shopMoney() {
+  const earned = loadResults().reduce((sum, result) => sum + (result?.money ?? 0), 0);
+  const spent = loadUpgrades().reduce((sum, id) => sum + UPGRADES[id].price, 0);
+  return Math.max(0, earned - spent);
+}
+
+export function buyUpgrade(id: UpgradeId) {
+  const owned = loadUpgrades();
+  if (owned.includes(id) || shopMoney() < UPGRADES[id].price) return;
+  write(UPGRADES_KEY, JSON.stringify([...owned, id]));
+}
