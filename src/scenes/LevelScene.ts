@@ -4,7 +4,7 @@ import { LEVELS } from '../data/levels';
 import { isTutorialDone, saveResult, saveTutorialDone } from '../save';
 import { Level, MAX_CARRY, MAX_HEARTS, type Cake, type Colour, type Guest, type Job, type Shape } from '../sim/level';
 import { LESSONS } from '../sim/tutorial';
-import { BUTTON, ignoreClicksBriefly, INK, LIGHT_TEXT, TEXT } from './style';
+import { BUTTON, ignoreClicksBriefly, INK, LIGHT_TEXT, TEXT, upright } from './style';
 
 const FILL = { pink: 0xed93b1, blue: 0x85b7eb };
 const SPONGE = 0xfac775;
@@ -18,9 +18,9 @@ const SEAT_OFFSET = { x: -120, y: 0 };
 /** The clickable area reaches from the chair to the player. x is its middle, from the table. */
 const TABLE_AREA = { x: -35, width: 280, height: 220 };
 const PHASE_TEXT = {
-  empty: 'Drag a guest here',
+  empty: 'Seat a guest',
   ordering: 'Ready to order',
-  waiting: 'Waiting for cake',
+  waiting: 'Wants cake',
   eating: 'Eating',
   paying: 'Ready to pay',
 };
@@ -40,11 +40,11 @@ function jobLabel(job: Job) {
     case 'table':
       return `Table ${job.table + 1}`;
     case 'bake':
-      return `Bake ${job.shape}`;
+      return job.shape === 'round' ? 'Round' : 'Square';
     case 'pickUp':
       return 'Pick up';
     case 'frost':
-      return `Frost ${job.colour}`;
+      return job.colour === 'pink' ? 'Pink' : 'Blue';
     case 'bin':
       return 'Bin';
   }
@@ -107,7 +107,8 @@ export class LevelScene extends Scene {
   update(_time: number, delta: number) {
     // Clicks still waiting when a round ends must not earn any more money.
     // A tab left in the background must not skip the level ahead when it returns.
-    if (!this.ended) this.level.update(Math.min(delta / 1000, 0.1));
+    // A phone held upright shows a message over the game, so the round waits.
+    if (!this.ended && !upright.matches) this.level.update(Math.min(delta / 1000, 0.1));
     this.showGuests();
     this.showTables();
     this.showKitchen();
@@ -211,7 +212,7 @@ export class LevelScene extends Scene {
         x,
         y,
         outline,
-        status: this.add.text(x, y + 86, '', TEXT).setOrigin(0.5),
+        status: this.add.text(x, y + 90, '', TEXT).setOrigin(0.5),
         bubble: this.add
           .graphics()
           .fillStyle(0xffffff)
@@ -231,8 +232,8 @@ export class LevelScene extends Scene {
     const g = this.add.graphics();
     g.fillStyle(0xd1d1d1).lineStyle(2, INK);
     for (const [y, height] of [[80, 220], [320, 180]]) g.fillRect(860, y, 400, height).strokeRect(860, y, 400, height);
-    this.add.text(880, 94, 'Oven', TEXT);
-    this.add.text(880, 334, 'Frosting', TEXT);
+    this.add.text(880, 92, 'Oven', TEXT);
+    this.add.text(880, 328, 'Frosting', TEXT);
     SHAPES.forEach((shape, i) => {
       const x = 935 + i * 122;
       this.button(x, 205, 110, 130, 0xffffff, { kind: 'bake', shape });
@@ -282,19 +283,22 @@ export class LevelScene extends Scene {
 
   private makeBars() {
     this.add.text(24, 30, this.lesson === undefined ? `Level ${this.number + 1}` : 'Practice', LIGHT_TEXT).setOrigin(0, 0.5);
-    this.money = this.add.text(140, 30, '', LIGHT_TEXT).setOrigin(0, 0.5);
-    this.chain = this.add.text(390, 30, '', LIGHT_TEXT).setOrigin(0, 0.5);
-    this.notice = this.add.text(690, 30, '', LIGHT_TEXT).setOrigin(0.5);
-    this.closing = this.add.text(1120, 30, '', LIGHT_TEXT).setOrigin(1, 0.5);
+    this.money = this.add.text(165, 30, '', LIGHT_TEXT).setOrigin(0, 0.5);
+    this.chain = this.add.text(490, 30, '', LIGHT_TEXT).setOrigin(0, 0.5);
+    this.notice = this.add
+      .text(530, 612, '', { ...LIGHT_TEXT, fontSize: '22px', backgroundColor: '#2a1626', padding: { x: 12, y: 4 } })
+      .setOrigin(0.5)
+      .setDepth(6);
+    this.closing = this.add.text(1105, 30, '', LIGHT_TEXT).setOrigin(1, 0.5);
     this.add
-      .text(1268, 30, this.lesson === undefined ? 'Levels' : 'Skip', { ...TEXT, backgroundColor: '#fff1e0', padding: { x: 16, y: 8 } })
+      .text(1268, 30, this.lesson === undefined ? 'Levels' : 'Skip', { ...TEXT, backgroundColor: '#fff1e0', padding: { x: 16, y: 10 } })
       .setOrigin(1, 0.5)
       .setInteractive({ useHandCursor: true })
       .on('pointerdown', () => (this.lesson === undefined ? this.showMenu() : this.leaveTutorial()));
     this.add.text(24, 680, 'Carrying', TEXT).setOrigin(0, 0.5);
     for (const x of CARRY_SLOTS) this.add.rectangle(x, 680, 64, 64, 0xffffff).setStrokeStyle(2, INK);
     this.held = CARRY_SLOTS.slice(0, MAX_CARRY).map((x) => this.add.image(x, 680, 'cake-round-plain'));
-    this.add.text(310, 680, 'Next clicks', TEXT).setOrigin(0, 0.5);
+    this.add.text(305, 680, 'Next', TEXT).setOrigin(0, 0.5);
     this.chips = [];
   }
 
@@ -315,11 +319,11 @@ export class LevelScene extends Scene {
 
   private makeHint() {
     this.hintText = this.add
-      .text(478, 90, '', {
+      .text(478, 92, '', {
         ...TEXT,
-        fontSize: '18px',
+        fontSize: '22px',
         align: 'center',
-        wordWrap: { width: 480 },
+        wordWrap: { width: 490 },
         backgroundColor: '#ffffff',
         padding: { x: 10, y: 4 },
       })
@@ -397,8 +401,8 @@ export class LevelScene extends Scene {
     });
     const view = {
       image,
-      name: this.add.text(0, 0, GUEST_TYPES[guest.type].name, { ...TEXT, fontSize: '18px' }).setOrigin(0, 0.5),
-      hearts: this.add.text(0, 0, '', { ...TEXT, fontSize: '22px', color: '#b3202e' }).setOrigin(0, 0.5),
+      name: this.add.text(0, 0, GUEST_TYPES[guest.type].name, { ...TEXT, fontSize: '23px' }).setOrigin(0, 0.5),
+      hearts: this.add.text(0, 0, '', { ...TEXT, fontSize: '28px', color: '#b3202e' }).setOrigin(0, 0.5),
     };
     this.guests.set(guest, view);
     return view;
@@ -442,7 +446,7 @@ export class LevelScene extends Scene {
     this.chain.setText(chain > 1 ? `Chain x${chain}` : '');
     this.closing.setVisible(this.lesson === undefined);
     this.closing.setText(closesIn > 0 ? `Doors close in ${clock(Math.ceil(closesIn))}` : 'Doors closed');
-    this.notice.setText(notice);
+    this.notice.setText(notice).setVisible(!!notice);
     for (const images of [this.held, this.onTray]) {
       images.forEach((image, i) => {
         image.setVisible(i < carrying.length);
@@ -454,7 +458,7 @@ export class LevelScene extends Scene {
     if (carrying.length > this.carried) this.tweens.add({ targets: this.onTray[carrying.length - 1], scale: { from: 1.5, to: 1 }, duration: 300 });
     this.carried = carrying.length;
     while (this.chips.length < jobs.length) this.addChip();
-    let x = 440;
+    let x = 385;
     this.chips.forEach((chip, i) => {
       chip.job = jobs[i];
       chip.text.setVisible(!!chip.job);
@@ -466,7 +470,7 @@ export class LevelScene extends Scene {
 
   private addChip() {
     const text = this.add
-      .text(0, 680, '', { ...TEXT, fontSize: '16px', backgroundColor: '#ffffff', padding: { x: 10, y: 18 } })
+      .text(0, 680, '', { ...TEXT, fontSize: '22px', backgroundColor: '#ffffff', padding: { x: 8, y: 16 } })
       .setOrigin(0, 0.5)
       .setInteractive({ useHandCursor: true });
     const chip: { text: GameObjects.Text; job?: Job } = { text };
@@ -479,7 +483,7 @@ export class LevelScene extends Scene {
     this.level.earnings.splice(0).forEach((earning, i) => {
       const { x, y } = this.level.player;
       const text = this.add
-        .text(x, y - 70 - i * 26, earning, { ...TEXT, fontStyle: 'bold', backgroundColor: '#ffffff', padding: { x: 6, y: 2 } })
+        .text(x, y - 70 - i * 36, earning, { ...TEXT, fontStyle: 'bold', backgroundColor: '#ffffff', padding: { x: 6, y: 2 } })
         .setOrigin(0.5)
         .setDepth(15);
       this.tweens.add({ targets: text, y: text.y - 40, alpha: 0, delay: 700, duration: 500, onComplete: () => text.destroy() });
@@ -518,12 +522,12 @@ export class LevelScene extends Scene {
     ignoreClicksBriefly(this);
     // Interactive so that clicks can't reach the level underneath.
     this.add.rectangle(640, 360, 1280, 720, INK, 0.7).setInteractive().setDepth(20);
-    this.add.rectangle(640, 360, 660, 360, 0xfff1e0).setStrokeStyle(4, INK).setDepth(20);
+    this.add.rectangle(640, 360, 740, 360, 0xfff1e0).setStrokeStyle(4, INK).setDepth(20);
     this.add.text(640, 240, title, { ...TEXT, fontSize: '36px' }).setOrigin(0.5).setDepth(20);
     this.add.text(640, 335, lines, { ...TEXT, align: 'center', lineSpacing: 10 }).setOrigin(0.5).setDepth(20);
     buttons.forEach(([label, onClick], i) => {
       this.add
-        .text(640 + (i - (buttons.length - 1) / 2) * 200, 455, label, BUTTON)
+        .text(640 + (i - (buttons.length - 1) / 2) * 225, 455, label, BUTTON)
         .setOrigin(0.5)
         .setDepth(20)
         .setInteractive({ useHandCursor: true })

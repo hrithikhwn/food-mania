@@ -27,7 +27,7 @@ function oneGuestHint(level: Level): Hint {
       return { text: 'Click the table to take the order.', targets: [table(index)] };
     case 'eating':
       return {
-        text: 'Hearts show patience. They drain while a guest waits. More hearts left means a bigger tip.',
+        text: 'Hearts show patience. More hearts left means a bigger tip.',
         targets: [],
       };
     case 'paying':
@@ -58,24 +58,24 @@ function twoGuestHint(level: Level): Hint {
   const tablesIn = (...phases: string[]) =>
     level.tables.flatMap(({ phase }, index) => (phases.includes(phase) ? [table(index)] : []));
   if (level.queue.length) {
-    return { text: 'Two guests this time. Seat each one in the chair of their colour.', targets: tablesIn('empty') };
+    return { text: 'Two guests now. Seat each in the chair of their colour.', targets: tablesIn('empty') };
   }
   const ordering = tablesIn('ordering');
   if (ordering.length) {
     return {
-      text: 'Take both orders, one right after the other. Repeating makes a chain, which pays extra.',
+      text: 'Take both orders in a row. A chain of the same job pays extra.',
       targets: ordering,
     };
   }
   if (level.carrying.some((cake) => !level.isWanted(cake))) return BIN_HINT;
   if (tablesIn('waiting').length) {
     return {
-      text: 'You can carry two cakes and click ahead. Try to bake both, frost both, then serve both.',
+      text: 'You can carry two cakes and click ahead. Bake, frost and serve both.',
       targets: [],
     };
   }
   if (tablesIn('eating').length) {
-    return { text: 'Wait until both have finished, then collect from both for another chain.', targets: [] };
+    return { text: 'Wait until both finish, then collect from both for a chain.', targets: [] };
   }
   return { text: 'Now collect from both tables in a row.', targets: tablesIn('paying') };
 }
