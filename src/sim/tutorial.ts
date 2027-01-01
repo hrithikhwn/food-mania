@@ -14,7 +14,7 @@ function oneGuestHint(level: Level): Hint {
   const [waiting] = level.queue;
   if (waiting) {
     return {
-      text: `Drag the guest to the ${waiting.colour} chair. Matching pays $${level.data.seatBonus} extra.`,
+      text: `Drag the guest to the ${waiting.colour} seat. Matching pays $${level.data.seatBonus} extra.`,
       targets: [table(level.data.seats.indexOf(waiting.colour))],
     };
   }
@@ -58,7 +58,7 @@ function twoGuestHint(level: Level): Hint {
   const tablesIn = (...phases: string[]) =>
     level.tables.flatMap(({ phase }, index) => (phases.includes(phase) ? [table(index)] : []));
   if (level.queue.length) {
-    return { text: 'Two guests now. Seat each in the chair of their colour.', targets: tablesIn('empty') };
+    return { text: 'Two guests now. Give each the seat of their colour.', targets: tablesIn('empty') };
   }
   const ordering = tablesIn('ordering');
   if (ordering.length) {
