@@ -1,7 +1,9 @@
 import { type GameObjects, type Input, Scene } from 'phaser';
 import { GUEST_TYPES, type GuestType } from '../data/guests';
 import { LEVEL_1 } from '../data/level1';
+import { isTutorialDone, saveTutorialDone } from '../save';
 import { Level, MAX_CARRY, MAX_HEARTS, type Cake, type Colour, type Guest, type Job, type Shape } from '../sim/level';
+import { LESSONS } from '../sim/tutorial';
 
 const INK = 0x2a1626;
 const TEXT = { fontFamily: 'Verdana, sans-serif', fontSize: '20px', color: '#2a1626' };
@@ -25,6 +27,8 @@ const PHASE_TEXT = {
 };
 const CARRY_SLOTS = [180, 250];
 const TYPES = Object.keys(GUEST_TYPES) as GuestType[];
+/** Which tutorial lesson to play. Without one, the real level starts. */
+type StartData = { lesson?: number };
 type GuestView = { image: GameObjects.Image; name: GameObjects.Text; hearts: GameObjects.Text };
 
 const guestTexture = (guest: Guest) => `guest-${guest.type}-${guest.colour}`;
@@ -48,6 +52,11 @@ function jobLabel(job: Job) {
 
 export class LevelScene extends Scene {
   private level!: Level;
+  private lesson?: number;
+  /** The clickable area for each job, by its label, so a hint can outline it. */
+  private areas!: Map<string, GameObjects.Rectangle>;
+  private hintText!: GameObjects.Text;
+  private outlines!: GameObjects.Rectangle[];
   private guests!: Map<Guest, GuestView>;
   private dragged?: Guest;
   private tables!: { outline: GameObjects.Rectangle; status: GameObjects.Text; cake: GameObjects.Image }[];
@@ -66,8 +75,14 @@ export class LevelScene extends Scene {
     super('level');
   }
 
+  init(data: StartData) {
+    // The very first start passes no data: new players begin with the tutorial.
+    this.lesson = 'lesson' in data ? data.lesson : isTutorialDone() ? undefined : 0;
+  }
+
   create() {
-    this.level = new Level(LEVEL_1);
+    this.level = new Level(this.lesson === undefined ? LEVEL_1 : LESSONS[this.lesson].data);
+    this.areas = new Map();
     this.guests = new Map();
     this.dragged = undefined;
     this.ended = false;
@@ -77,6 +92,7 @@ export class LevelScene extends Scene {
     this.makeKitchen();
     this.makePlayer();
     this.makeBars();
+    this.makeHint();
   }
 
   update(_time: number, delta: number) {
@@ -87,6 +103,7 @@ export class LevelScene extends Scene {
     this.showKitchen();
     this.showBars();
     this.showEarnings();
+    this.showHint();
     if (this.level.finished && !this.ended) this.showEnd();
   }
 
@@ -148,10 +165,7 @@ export class LevelScene extends Scene {
   private makeTables() {
     this.tables = TABLES.map(({ x, y }, table) => {
       const { seat } = this.level.tables[table];
-      const outline = this.add
-        .rectangle(x, y, TABLE_AREA.width, TABLE_AREA.height)
-        .setInteractive({ useHandCursor: true })
-        .on('pointerdown', () => this.level.addJob({ kind: 'table', table }));
+      const outline = this.jobArea(x, y, TABLE_AREA.width, TABLE_AREA.height, { kind: 'table', table });
       // Faded so that a guest in the same colour still stands out.
       const chair = this.add.graphics().setAlpha(0.4);
       this.fillPattern(chair, 'square', seat, x + SEAT_OFFSET.x - 44, y - 44, 88);
@@ -192,11 +206,16 @@ export class LevelScene extends Scene {
   }
 
   private button(x: number, y: number, width: number, height: number, fill: number, job: Job) {
-    this.add
-      .rectangle(x, y, width, height, fill)
-      .setStrokeStyle(2, INK)
+    this.jobArea(x, y, width, height, job).setFillStyle(fill).setStrokeStyle(2, INK);
+  }
+
+  private jobArea(x: number, y: number, width: number, height: number, job: Job) {
+    const area = this.add
+      .rectangle(x, y, width, height)
       .setInteractive({ useHandCursor: true })
       .on('pointerdown', () => this.level.addJob({ ...job }));
+    this.areas.set(jobLabel(job), area);
+    return area;
   }
 
   private makePlayer() {
@@ -207,16 +226,58 @@ export class LevelScene extends Scene {
   }
 
   private makeBars() {
-    this.add.text(24, 30, 'Level 1', LIGHT_TEXT).setOrigin(0, 0.5);
+    this.add.text(24, 30, this.lesson === undefined ? 'Level 1' : 'Practice', LIGHT_TEXT).setOrigin(0, 0.5);
     this.money = this.add.text(130, 30, '', LIGHT_TEXT).setOrigin(0, 0.5);
     this.chain = this.add.text(370, 30, '', LIGHT_TEXT).setOrigin(0, 0.5);
-    this.notice = this.add.text(730, 30, '', LIGHT_TEXT).setOrigin(0.5);
-    this.closing = this.add.text(1256, 30, '', LIGHT_TEXT).setOrigin(1, 0.5);
+    this.notice = this.add.text(690, 30, '', LIGHT_TEXT).setOrigin(0.5);
+    this.closing = this.add.text(1120, 30, '', LIGHT_TEXT).setOrigin(1, 0.5);
+    this.add
+      .text(1268, 30, this.lesson === undefined ? 'Tutorial' : 'Skip', { ...TEXT, backgroundColor: '#fff1e0', padding: { x: 16, y: 8 } })
+      .setOrigin(1, 0.5)
+      .setInteractive({ useHandCursor: true })
+      .on('pointerdown', () => (this.lesson === undefined ? this.startLesson(0) : this.startLevel()));
     this.add.text(24, 680, 'Carrying', TEXT).setOrigin(0, 0.5);
     for (const x of CARRY_SLOTS) this.add.rectangle(x, 680, 64, 64, 0xffffff).setStrokeStyle(2, INK);
     this.held = CARRY_SLOTS.slice(0, MAX_CARRY).map((x) => this.add.image(x, 680, 'cake-round-plain'));
     this.add.text(310, 680, 'Next clicks', TEXT).setOrigin(0, 0.5);
     this.chips = [];
+  }
+
+  private startLesson(lesson: number) {
+    this.scene.restart({ lesson } satisfies StartData);
+  }
+
+  private startLevel() {
+    saveTutorialDone();
+    this.scene.restart({ lesson: undefined } satisfies StartData);
+  }
+
+  private makeHint() {
+    this.hintText = this.add
+      .text(530, 90, '', {
+        ...TEXT,
+        fontSize: '18px',
+        align: 'center',
+        wordWrap: { width: 590 },
+        backgroundColor: '#ffffff',
+        padding: { x: 10, y: 4 },
+      })
+      .setOrigin(0.5)
+      .setDepth(6)
+      .setVisible(false);
+    // Both tables are the most a hint points at.
+    this.outlines = TABLES.map(() => this.add.rectangle(0, 0, 0, 0).setStrokeStyle(6, 0xd9303e).setDepth(4).setVisible(false));
+  }
+
+  private showHint() {
+    if (this.lesson === undefined) return;
+    const { text, targets } = LESSONS[this.lesson].hint(this.level);
+    this.hintText.setText(text).setVisible(!!text);
+    this.outlines.forEach((outline, i) => {
+      const area = targets[i] && this.areas.get(jobLabel(targets[i]));
+      outline.setVisible(!!area);
+      if (area) outline.setPosition(area.x, area.y).setSize(area.width, area.height);
+    });
   }
 
   private showGuests() {
@@ -298,8 +359,9 @@ export class LevelScene extends Scene {
 
   private showBars() {
     const { money, chain, closesIn, notice, carrying, jobs, data } = this.level;
-    this.money.setText(`Money $${money} of $${data.goal}`);
+    this.money.setText(data.goal ? `Money $${money} of $${data.goal}` : `Money $${money}`);
     this.chain.setText(chain > 1 ? `Chain x${chain}` : '');
+    this.closing.setVisible(this.lesson === undefined);
     this.closing.setText(closesIn > 0 ? `Doors close in ${clock(Math.ceil(closesIn))}` : 'Doors closed');
     this.notice.setText(notice);
     this.held.forEach((image, i) => {
@@ -341,24 +403,35 @@ export class LevelScene extends Scene {
 
   private showEnd() {
     this.ended = true;
+    if (this.lesson !== undefined) {
+      const { doneTitle, doneLines } = LESSONS[this.lesson];
+      const next = this.lesson + 1;
+      if (next < LESSONS.length) this.showPanel(doneTitle, doneLines, 'Next', () => this.startLesson(next));
+      else this.showPanel(doneTitle, doneLines, 'Start level 1', () => this.startLevel());
+      return;
+    }
     const { money, served, lost, data } = this.level;
     const won = money >= data.goal;
     const title = money >= data.expertGoal ? 'Expert goal reached' : won ? 'Goal reached' : 'Goal missed';
-    // Interactive so that clicks can't reach the level underneath.
-    this.add.rectangle(640, 360, 1280, 720, INK, 0.7).setInteractive().setDepth(20);
-    this.add.rectangle(640, 360, 620, 360, 0xfff1e0).setStrokeStyle(4, INK).setDepth(20);
-    this.add.text(640, 240, title, { ...TEXT, fontSize: '36px' }).setOrigin(0.5).setDepth(20);
     const lines = [
       `You made $${money}`,
       `Goal $${data.goal}, expert goal $${data.expertGoal}`,
       `${served} served, ${lost} left without paying`,
     ];
+    this.showPanel(title, lines, won ? 'Play again' : 'Try again', () => this.startLevel());
+  }
+
+  private showPanel(title: string, lines: string[], button: string, onClick: () => void) {
+    // Interactive so that clicks can't reach the level underneath.
+    this.add.rectangle(640, 360, 1280, 720, INK, 0.7).setInteractive().setDepth(20);
+    this.add.rectangle(640, 360, 620, 360, 0xfff1e0).setStrokeStyle(4, INK).setDepth(20);
+    this.add.text(640, 240, title, { ...TEXT, fontSize: '36px' }).setOrigin(0.5).setDepth(20);
     this.add.text(640, 335, lines, { ...TEXT, align: 'center', lineSpacing: 10 }).setOrigin(0.5).setDepth(20);
     this.add
-      .text(640, 455, won ? 'Play again' : 'Try again', { ...LIGHT_TEXT, backgroundColor: '#7a2e3a', padding: { x: 32, y: 18 } })
+      .text(640, 455, button, { ...LIGHT_TEXT, backgroundColor: '#7a2e3a', padding: { x: 32, y: 18 } })
       .setOrigin(0.5)
       .setDepth(20)
       .setInteractive({ useHandCursor: true })
-      .on('pointerdown', () => this.scene.restart());
+      .on('pointerdown', onClick);
   }
 }

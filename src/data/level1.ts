@@ -10,6 +10,7 @@ export const LEVEL_1: LevelData = {
   chainBonus: 5,
   goal: 250,
   expertGoal: 450,
+  minHearts: 0,
   start: { x: 730, y: 300 },
   spots: {
     tables: [

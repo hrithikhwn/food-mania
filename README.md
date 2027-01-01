@@ -52,6 +52,7 @@ src/
 - [x] Setup: repo, starter project, live link
 - [x] Playable prototype: one level in plain coloured shapes
 - [x] Full rules: chains, hearts, goals, all four guests
+- [x] Tutorial: two practice rounds for new players
 - [ ] Progression: shop, saving, 10 levels
 - [ ] Art and sound
 - [ ] Polish: touch controls, balancing, release

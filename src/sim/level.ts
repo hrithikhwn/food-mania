@@ -29,6 +29,8 @@ export type LevelData = {
   chainBonus: number;
   goal: number;
   expertGoal: number;
+  /** Hearts never drop below this. Anything above 0 means nobody leaves. */
+  minHearts: number;
   start: Point;
   spots: { tables: Point[]; oven: Point; frosting: Point; bin: Point };
   seats: Colour[];
@@ -111,7 +113,9 @@ export class Level {
   }
 
   private losePatience(dt: number) {
-    const wait = (guest: Guest) => (guest.hearts -= dt / GUEST_TYPES[guest.type].secondsPerHeart);
+    const wait = (guest: Guest) => {
+      guest.hearts = Math.max(this.data.minHearts, guest.hearts - dt / GUEST_TYPES[guest.type].secondsPerHeart);
+    };
     this.queue.forEach(wait);
     const staying = this.queue.filter((guest) => guest.hearts > 0);
     for (const guest of this.queue) if (guest.hearts <= 0) this.leave(guest);
@@ -251,7 +255,7 @@ export class Level {
     }
   }
 
-  private isWanted(cake: Cake) {
+  isWanted(cake: Cake) {
     return this.tables.some(
       ({ phase, guest }) =>
         phase === 'waiting' &&
