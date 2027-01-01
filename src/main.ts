@@ -1,6 +1,12 @@
 import { AUTO, Game, Scale } from 'phaser';
 import { LevelScene } from './scenes/LevelScene';
 import { MenuScene } from './scenes/MenuScene';
+import { upright } from './scenes/style';
+
+const turnPhone = document.getElementById('turn-phone')!;
+const showTurnPhone = () => (turnPhone.hidden = !upright.matches);
+upright.addEventListener('change', showTurnPhone);
+showTurnPhone();
 
 new Game({
   type: AUTO,

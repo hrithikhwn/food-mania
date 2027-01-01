@@ -13,9 +13,24 @@
         overflow: hidden;
         background: #fff1e0;
       }
+      #turn-phone {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        padding: 32px;
+        background: #7a2e3a;
+        color: #fff1e0;
+        font: 28px Verdana, sans-serif;
+        text-align: center;
+      }
+      #turn-phone[hidden] {
+        display: none;
+      }
     </style>
   </head>
   <body>
+    <div id="turn-phone" role="status" hidden>Turn your phone sideways to play</div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

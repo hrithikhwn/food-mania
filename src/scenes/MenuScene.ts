@@ -4,7 +4,7 @@ import { isTutorialDone, isUnlocked, loadResults } from '../save';
 import type { LevelStart } from './LevelScene';
 import { BUTTON, ignoreClicksBriefly, INK, TEXT } from './style';
 
-const STARS = ['Goal not reached yet', 'Goal reached', 'Expert goal reached'];
+const STARS = ['Goal not reached', 'Goal reached', 'Expert reached'];
 const PER_ROW = 5;
 
 export class MenuScene extends Scene {
@@ -29,9 +29,9 @@ export class MenuScene extends Scene {
         ? [`Goal $${goal}`, result ? `Best $${result.money}` : '', result ? STARS[result.stars] : 'New']
         : ['Locked'];
       this.add.text(x, y - 64, `${level + 1}`, { ...TEXT, fontSize: '40px' }).setOrigin(0.5);
-      this.add.text(x, y - 24, name, { ...TEXT, fontSize: '18px' }).setOrigin(0.5);
+      this.add.text(x, y - 24, name, { ...TEXT, fontSize: '23px' }).setOrigin(0.5);
       this.add
-        .text(x, y + 40, lines.filter(Boolean), { ...TEXT, fontSize: '16px', align: 'center', lineSpacing: 6 })
+        .text(x, y + 40, lines.filter(Boolean), { ...TEXT, fontSize: '22px', align: 'center', lineSpacing: 4 })
         .setOrigin(0.5);
       if (open) card.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.play({ level }));
     });
