@@ -68,6 +68,9 @@ function twoGuestHint(level: Level): Hint {
     };
   }
   if (level.carrying.some((cake) => !level.isWanted(cake))) return BIN_HINT;
+  if (level.toFrost.length > 1) {
+    return { text: 'The yellow box below is frosted first. Click the other cake to change that.', targets: [] };
+  }
   if (tablesIn('waiting').length) {
     return {
       text: 'You can carry two cakes and click ahead. Bake, frost and serve both.',

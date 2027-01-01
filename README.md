@@ -29,7 +29,7 @@ npm run dev
 - 3 cake shapes, 3 frostings, 2 toppings. Carry two items at once.
 - Guests: Regular (balanced), Business person (impatient, tips well), Grandma (patient, tips little), Kid (impatient, calmed by a cupcake from the shop).
 - Upgrades: roller skates, cupcakes, hotter oven, display case, second oven. Shop money is the best round of every level added up, so replaying an easy level earns nothing extra. No level needs an upgrade.
-- Big click targets, and queued clicks can be cancelled.
+- Big click targets, and queued clicks can be cancelled. With two plain cakes in hand, click one in the bottom bar to frost it first.
 
 Not in version 1: story, endless mode, more restaurants, multiplayer, online leaderboards.
 

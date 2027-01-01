@@ -243,3 +243,20 @@ test('a double-tap on the display case counts once, a later tap counts again', (
   tap(1);
   expect(level.displayCase).toEqual([{ shape: 'round' }]);
 });
+
+test('the chosen cake is frosted first, then the other one', () => {
+  const level = new Level(DATA);
+  level.carrying = [{ shape: 'round' }, { shape: 'square' }];
+  level.frostFirst(1);
+  level.frostFirst(5);
+  for (const colour of ['pink', 'blue'] as const) level.addJob({ kind: 'frost', colour });
+  run(level, 5);
+  expect(level.carrying).toEqual([
+    { shape: 'round', frosting: 'blue' },
+    { shape: 'square', frosting: 'pink' },
+  ]);
+  // A frosted cake can't be chosen, and the choice is used up.
+  level.carrying = [{ shape: 'round', frosting: 'pink' }, { shape: 'square' }, { shape: 'round' }];
+  level.frostFirst(0);
+  expect(level.toFrost).toEqual([{ shape: 'square' }, { shape: 'round' }]);
+});

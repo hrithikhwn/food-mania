@@ -75,6 +75,7 @@ export class Level {
   private coming: Guest[];
   private lastStep?: Step;
   private noticeEnds = 0;
+  private chosen?: Cake;
   private lastCaseTap = { slot: -1, time: 0 };
 
   constructor(readonly data: LevelData) {
@@ -117,6 +118,17 @@ export class Level {
     }
     if (this.jobs.length >= MAX_JOBS) return this.say('Too many clicks waiting');
     this.jobs.push(job);
+  }
+
+  /** The plain cakes in the player's hands, the one to frost next first. */
+  get toFrost() {
+    return this.carrying.filter((cake) => !cake.frosting).sort((a, b) => Number(b === this.chosen) - Number(a === this.chosen));
+  }
+
+  /** Works at once, so it also changes a frosting click that is still waiting. */
+  frostFirst(slot: number) {
+    const cake = this.carrying[slot];
+    if (cake && !cake.frosting) this.chosen = cake;
   }
 
   cancelJob(job: Job) {
@@ -237,7 +249,7 @@ export class Level {
         return this.extendChain('pickUp');
       }
       case 'frost': {
-        const plain = this.carrying.find((cake) => !cake.frosting);
+        const [plain] = this.toFrost;
         if (!plain) return this.say('You have no plain cake to frost');
         plain.frosting = job.colour;
         return this.extendChain('frost');

@@ -74,6 +74,8 @@ export class LevelScene extends Scene {
   private tables!: { x: number; y: number; outline: GameObjects.Rectangle; status: GameObjects.Text; bubble: GameObjects.Graphics; plate: GameObjects.Ellipse; cake: GameObjects.Image }[];
   private player!: GameObjects.Container;
   private held!: GameObjects.Image[];
+  private heldBoxes!: GameObjects.Rectangle[];
+  private heldLabel!: GameObjects.Text;
   /** The same cakes again, on the tray the player carries. */
   private tray!: GameObjects.Ellipse;
   private onTray!: GameObjects.Image[];
@@ -332,8 +334,12 @@ export class LevelScene extends Scene {
       .setOrigin(1, 0.5)
       .setInteractive({ useHandCursor: true })
       .on('pointerdown', () => (this.lesson === undefined ? this.showMenu() : this.leaveTutorial()));
-    this.add.text(24, 680, 'Carrying', TEXT).setOrigin(0, 0.5);
-    for (const x of CARRY_SLOTS) this.add.rectangle(x, 680, 64, 64, 0xffffff).setStrokeStyle(2, INK);
+    this.heldLabel = this.add.text(12, 680, '', TEXT).setOrigin(0, 0.5);
+    this.heldBoxes = CARRY_SLOTS.map((x, slot) => {
+      // The clickable area is a little bigger than the box, for fingers.
+      this.add.rectangle(x, 680, 70, 80).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.level.frostFirst(slot));
+      return this.add.rectangle(x, 680, 64, 64, 0xffffff).setStrokeStyle(2, INK);
+    });
     this.held = CARRY_SLOTS.slice(0, MAX_CARRY).map((x) => this.add.image(x, 680, 'cake-round-plain'));
     this.add.text(305, 680, 'Next', TEXT).setOrigin(0, 0.5);
     this.chips = [];
@@ -498,6 +504,10 @@ export class LevelScene extends Scene {
         if (carrying[i]) image.setTexture(cakeTexture(carrying[i]));
       });
     }
+    const { toFrost } = this.level;
+    const hasChoice = toFrost.length > 1;
+    this.heldLabel.setText(hasChoice ? 'Frost first' : 'Carrying');
+    this.heldBoxes.forEach((box, i) => box.setFillStyle(hasChoice && carrying[i] === toFrost[0] ? 0xffd98a : 0xffffff));
     for (const part of [this.tray, ...this.arms]) part.setVisible(carrying.length > 0);
     // A cake that was just picked up drops onto the tray.
     if (carrying.length > this.carried) this.tweens.add({ targets: this.onTray[carrying.length - 1], scale: { from: 1.5, to: 1 }, duration: 300 });

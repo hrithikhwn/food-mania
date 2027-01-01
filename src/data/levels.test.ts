@@ -57,7 +57,8 @@ function play(data: LevelData, { guests, pause, matchesSeats }: Player) {
           ? [...toBake.map(({ shape }): Job => ({ kind: 'bake', shape })), ...toBake.map((_, oven): Job => ({ kind: 'pickUp', oven }))]
           : toBake.flatMap(({ shape }): Job[] => [{ kind: 'bake', shape }, { kind: 'pickUp', oven: 0 }])),
         ...fromCase,
-        ...orders.map(({ colour }): Job => ({ kind: 'frost', colour })),
+        // Frosting goes on the cakes in the order they were picked up.
+        ...[...toBake, ...orders.filter((guest) => !toBake.includes(guest))].map(({ colour }): Job => ({ kind: 'frost', colour })),
       ];
       // Cupcakes are handed out while the first cake bakes.
       const kids = [...level.queue, ...waiting.map((i) => level.tables[i].guest!)].filter((g) => g.type === 'kid' && !g.treated);
