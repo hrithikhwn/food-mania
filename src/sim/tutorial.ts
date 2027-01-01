@@ -1,4 +1,4 @@
-import { LEVEL_1 } from '../data/level1';
+import { LEVELS } from '../data/levels';
 import type { Job, Level, LevelData } from './level';
 
 /** What to do next, and the things on screen to outline. */
@@ -7,7 +7,7 @@ export type Lesson = { data: LevelData; hint: (level: Level) => Hint; doneTitle:
 
 const table = (index: number): Job => ({ kind: 'table', table: index });
 const BIN_HINT: Hint = { text: 'Nobody ordered that cake. Click the bin to throw it away.', targets: [{ kind: 'bin' }] };
-const practice = { ...LEVEL_1, goal: 0, expertGoal: 0, minHearts: 1 };
+const practice = { ...LEVELS[0], goal: 0, expertGoal: 0, minHearts: 1 };
 
 /** Reads the level as it is now, so the hint stays right after a mistake. */
 function oneGuestHint(level: Level): Hint {
@@ -63,7 +63,7 @@ function twoGuestHint(level: Level): Hint {
   const ordering = tablesIn('ordering');
   if (ordering.length) {
     return {
-      text: 'Take both orders, one right after the other. Repeating an action makes a chain, which pays extra.',
+      text: 'Take both orders, one right after the other. Repeating makes a chain, which pays extra.',
       targets: ordering,
     };
   }
@@ -101,7 +101,7 @@ export const LESSONS: Lesson[] = [
     doneLines: [
       'In a real level, guests leave at zero hearts.',
       'Business people and kids lose patience fastest.',
-      `Make $${LEVEL_1.goal} to win level 1.`,
+      `Make $${LEVELS[0].goal} to win level 1.`,
     ],
   },
 ];

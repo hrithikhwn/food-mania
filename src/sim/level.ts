@@ -20,6 +20,7 @@ export type Job =
   | { kind: 'frost'; colour: Colour }
   | { kind: 'bin' };
 export type LevelData = {
+  name: string;
   walkSpeed: number;
   bakeTime: number;
   eatTime: number;
@@ -71,6 +72,11 @@ export class Level {
 
   get finished() {
     return this.served + this.lost === this.data.guests.length;
+  }
+
+  /** 0 for a missed goal, 1 for the goal, 2 for the expert goal. Reaching a goal opens the next level. */
+  get stars() {
+    return this.money >= this.data.expertGoal ? 2 : this.money >= this.data.goal ? 1 : 0;
   }
 
   /** Seconds until the last guest has arrived. */

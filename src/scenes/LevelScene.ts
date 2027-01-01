@@ -1,23 +1,22 @@
-import { type GameObjects, Geom, type Input, Scene } from 'phaser';
+import { type GameObjects, Geom, type Input, Math as PhaserMath, Scene } from 'phaser';
 import { GUEST_TYPES, type GuestType } from '../data/guests';
-import { LEVEL_1 } from '../data/level1';
-import { isTutorialDone, saveTutorialDone } from '../save';
+import { LEVELS } from '../data/levels';
+import { isTutorialDone, saveResult, saveTutorialDone } from '../save';
 import { Level, MAX_CARRY, MAX_HEARTS, type Cake, type Colour, type Guest, type Job, type Shape } from '../sim/level';
 import { LESSONS } from '../sim/tutorial';
+import { BUTTON, ignoreClicksBriefly, INK, LIGHT_TEXT, TEXT } from './style';
 
-const INK = 0x2a1626;
-const TEXT = { fontFamily: 'Verdana, sans-serif', fontSize: '20px', color: '#2a1626' };
-const LIGHT_TEXT = { ...TEXT, color: '#fff1e0' };
 const FILL = { pink: 0xed93b1, blue: 0x85b7eb };
+const SPONGE = 0xfac775;
+const WOOD = { light: 0xc99a6b, dark: 0x8a5a38 };
 const MARK = { pink: 0x72243e, blue: 0x0c447c };
 const COLOURS: Colour[] = ['pink', 'blue'];
 const SHAPES: Shape[] = ['round', 'square'];
-const TABLES = [
-  { x: 510, y: 230 },
-  { x: 510, y: 480 },
-];
+/** From where the player stands to the middle of the table. */
+const TABLE_OFFSET = { x: -105, y: -10 };
 const SEAT_OFFSET = { x: -120, y: 0 };
-const TABLE_AREA = { width: 370, height: 220 };
+/** The clickable area reaches from the chair to the player. x is its middle, from the table. */
+const TABLE_AREA = { x: -35, width: 280, height: 220 };
 const PHASE_TEXT = {
   empty: 'Drag a guest here',
   ordering: 'Ready to order',
@@ -27,8 +26,9 @@ const PHASE_TEXT = {
 };
 const CARRY_SLOTS = [180, 250];
 const TYPES = Object.keys(GUEST_TYPES) as GuestType[];
-/** Which tutorial lesson to play. Without one, the real level starts. */
-type StartData = { lesson?: number };
+/** A tutorial lesson or a real level, by its position in the list. */
+export type LevelStart = { lesson: number } | { level: number };
+type PanelButton = [label: string, onClick: () => void];
 type GuestView = { image: GameObjects.Image; name: GameObjects.Text; hearts: GameObjects.Text };
 
 const guestTexture = (guest: Guest) => `guest-${guest.type}-${guest.colour}`;
@@ -53,17 +53,24 @@ function jobLabel(job: Job) {
 export class LevelScene extends Scene {
   private level!: Level;
   private lesson?: number;
+  private number = 0;
   /** The clickable area for each job, by its label, so a hint can outline it. */
   private areas!: Map<string, GameObjects.Rectangle>;
   private hintText!: GameObjects.Text;
   private outlines!: GameObjects.Rectangle[];
   private guests!: Map<Guest, GuestView>;
   private dragged?: Guest;
-  private tables!: { outline: GameObjects.Rectangle; status: GameObjects.Text; cake: GameObjects.Image }[];
+  private tables!: { x: number; y: number; outline: GameObjects.Rectangle; status: GameObjects.Text; bubble: GameObjects.Graphics; plate: GameObjects.Ellipse; cake: GameObjects.Image }[];
   private player!: GameObjects.Container;
   private held!: GameObjects.Image[];
+  /** The same cakes again, on the tray the player carries. */
+  private tray!: GameObjects.Ellipse;
+  private onTray!: GameObjects.Image[];
+  private arms!: GameObjects.Rectangle[];
+  private carried = 0;
   private ovenCake!: GameObjects.Image;
   private ovenBar!: GameObjects.Rectangle;
+  private ovenReady!: GameObjects.Text;
   private chips!: { text: GameObjects.Text; job?: Job }[];
   private money!: GameObjects.Text;
   private chain!: GameObjects.Text;
@@ -75,17 +82,19 @@ export class LevelScene extends Scene {
     super('level');
   }
 
-  init(data: StartData) {
-    // The very first start passes no data: new players begin with the tutorial.
-    this.lesson = 'lesson' in data ? data.lesson : isTutorialDone() ? undefined : 0;
+  init(start: LevelStart) {
+    this.lesson = 'lesson' in start ? start.lesson : undefined;
+    this.number = 'level' in start ? start.level : 0;
   }
 
   create() {
-    this.level = new Level(this.lesson === undefined ? LEVEL_1 : LESSONS[this.lesson].data);
+    this.level = new Level(this.lesson === undefined ? LEVELS[this.number] : LESSONS[this.lesson].data);
     this.areas = new Map();
     this.guests = new Map();
     this.dragged = undefined;
     this.ended = false;
+    this.carried = 0;
+    ignoreClicksBriefly(this);
     this.makeTextures();
     this.drawRoom();
     this.makeTables();
@@ -96,8 +105,9 @@ export class LevelScene extends Scene {
   }
 
   update(_time: number, delta: number) {
+    // Clicks still waiting when a round ends must not earn any more money.
     // A tab left in the background must not skip the level ahead when it returns.
-    this.level.update(Math.min(delta / 1000, 0.1));
+    if (!this.ended) this.level.update(Math.min(delta / 1000, 0.1));
     this.showGuests();
     this.showTables();
     this.showKitchen();
@@ -121,36 +131,62 @@ export class LevelScene extends Scene {
         g.fillStyle(0xf5c4b3).fillCircle(32, head, 15).strokeCircle(32, head, 15);
         if (type === 'grandma') g.fillStyle(0xb3b3b3).fillRect(18, head - 13, 28, 8);
         if (type === 'business') g.fillStyle(INK).fillRect(12, head - 12, 40, 5).fillRect(20, head - 21, 24, 10);
-        this.fillPattern(g, 'square', colour, 32 - size / 2, 88 - size, size);
+        this.fillPattern(g, colour, 32 - size / 2, 88 - size, size);
         g.generateTexture(`guest-${type}-${colour}`, 64, 90).clear();
       }
     }
     for (const shape of SHAPES) {
       for (const frosting of [undefined, ...COLOURS]) {
-        this.fillPattern(g, shape, frosting, 4, 4, 48);
-        g.generateTexture(cakeTexture({ shape, frosting }), 56, 56).clear();
+        this.drawCake(g, shape, frosting);
+        g.generateTexture(cakeTexture({ shape, frosting }), 60, 60).clear();
       }
     }
     g.destroy();
   }
 
   /** Pink always has dots and blue always has stripes, so colour is never the only clue. */
-  private fillPattern(g: GameObjects.Graphics, shape: Shape, colour: Colour | undefined, x: number, y: number, size: number) {
-    const r = size / 2;
-    const halfWidth = (dy: number) => (shape === 'round' ? Math.sqrt(r * r - dy * dy) : r);
-    g.fillStyle(colour ? FILL[colour] : 0xfac775).lineStyle(2, INK);
-    if (shape === 'round') g.fillCircle(x + r, y + r, r);
-    else g.fillRect(x, y, size, size);
-    if (colour) {
-      g.fillStyle(MARK[colour]);
-      for (let dy = 8 - r; dy < r - 4; dy += 11) {
-        const half = halfWidth(dy);
-        if (colour === 'blue') g.fillRect(x + r - half, y + r + dy - 2, half * 2, 4);
-        else for (let dx = 8 - r; dx < r - 4; dx += 11) if (Math.abs(dx) < half - 4) g.fillCircle(x + r + dx, y + r + dy, 3);
-      }
+  private fillPattern(g: GameObjects.Graphics, colour: Colour, x: number, y: number, size: number) {
+    g.fillStyle(FILL[colour]).fillRect(x, y, size, size).fillStyle(MARK[colour]);
+    for (let dy = 8; dy < size - 4; dy += 11) {
+      if (colour === 'blue') g.fillRect(x, y + dy - 2, size, 4);
+      else for (let dx = 8; dx < size - 4; dx += 11) g.fillCircle(x + dx, y + dy, 3);
     }
-    if (shape === 'round') g.strokeCircle(x + r, y + r, r);
-    else g.strokeRect(x, y, size, size);
+    g.lineStyle(2, INK).strokeRect(x, y, size, size);
+  }
+
+  /** Seen from the side and a little above, so a cake never looks like a table, a chair or a shirt. */
+  private drawCake(g: GameObjects.Graphics, shape: Shape, frosting?: Colour) {
+    // A point on the front edge, from left (0) to right (1), at the given height.
+    const edge = (along: number, y: number) => {
+      if (shape === 'round') return new PhaserMath.Vector2(30 - 25 * Math.cos(along * Math.PI), y - 6 + 9 * Math.sin(along * Math.PI));
+      return along < 0.75 ? new PhaserMath.Vector2(4 + along * 54, y) : new PhaserMath.Vector2(44.5 + (along - 0.75) * 48, y - (along - 0.75) * 48);
+    };
+    const front = (y: number) => Array.from({ length: 21 }, (_, i) => edge(i / 20, y));
+    const side = [edge(0, 26), edge(1, 26), ...front(54).reverse()];
+    g.fillStyle(frosting ? FILL[frosting] : SPONGE).fillPoints(side, true);
+    if (!frosting) g.lineStyle(5, 0xfff1e0).strokePoints(front(40));
+    if (frosting === 'blue') for (const y of [35, 45]) g.lineStyle(4, MARK.blue).strokePoints(front(y));
+    if (frosting === 'pink') {
+      g.fillStyle(MARK.pink);
+      for (const [y, start] of [[35, 0.14], [45, 0.26]]) for (let along = start; along < 0.95; along += 0.24) g.fillCircle(edge(along, y).x, edge(along, y).y, 3);
+    }
+    g.lineStyle(2, INK).strokePoints(side, true);
+    g.fillStyle(frosting ? FILL[frosting] : SPONGE);
+    if (shape === 'round') g.fillEllipse(30, 20, 50, 18).strokeEllipse(30, 20, 50, 18);
+    else {
+      const top = [[4, 26], [44.5, 26], [56.5, 14], [16, 14]].map(([x, y]) => new PhaserMath.Vector2(x, y));
+      g.fillPoints(top, true).strokePoints(top, true);
+    }
+    if (frosting) g.fillStyle(0xd9303e).fillCircle(30, 13, 6).strokeCircle(30, 13, 6);
+  }
+
+  private drawChair(x: number, y: number, seat: Colour) {
+    const g = this.add.graphics();
+    g.fillStyle(WOOD.dark).lineStyle(2, INK);
+    for (const post of [x - 48, x + 38]) g.fillRect(post, y - 56, 10, 106).strokeRect(post, y - 56, 10, 106);
+    // Faded so that a guest in the same colour still stands out.
+    const cushion = this.add.graphics().setAlpha(0.45);
+    this.fillPattern(cushion, seat, x - 38, y - 46, 76);
   }
 
   private drawRoom() {
@@ -163,17 +199,29 @@ export class LevelScene extends Scene {
   }
 
   private makeTables() {
-    this.tables = TABLES.map(({ x, y }, table) => {
+    this.tables = this.level.data.spots.tables.map((spot, table) => {
+      const x = spot.x + TABLE_OFFSET.x;
+      const y = spot.y + TABLE_OFFSET.y;
       const { seat } = this.level.tables[table];
-      const outline = this.jobArea(x, y, TABLE_AREA.width, TABLE_AREA.height, { kind: 'table', table });
-      // Faded so that a guest in the same colour still stands out.
-      const chair = this.add.graphics().setAlpha(0.4);
-      this.fillPattern(chair, 'square', seat, x + SEAT_OFFSET.x - 44, y - 44, 88);
-      this.add.circle(x, y, 66, 0xffffff).setStrokeStyle(2, INK);
+      const outline = this.jobArea(x + TABLE_AREA.x, y, TABLE_AREA.width, TABLE_AREA.height, { kind: 'table', table });
+      this.drawChair(x + SEAT_OFFSET.x, y, seat);
+      this.add.circle(x, y, 66, WOOD.light).setStrokeStyle(6, WOOD.dark);
       this.add.text(x, y - 40, `Table ${table + 1}`, TEXT).setOrigin(0.5);
       return {
+        x,
+        y,
         outline,
         status: this.add.text(x, y + 86, '', TEXT).setOrigin(0.5),
+        bubble: this.add
+          .graphics()
+          .fillStyle(0xffffff)
+          .lineStyle(2, INK)
+          .fillRoundedRect(x - 38, y - 24, 76, 74, 16)
+          .strokeRoundedRect(x - 38, y - 24, 76, 74, 16)
+          .fillTriangle(x - 36, y - 6, x - 36, y + 14, x - 66, y - 12)
+          .lineBetween(x - 38, y - 6, x - 66, y - 12)
+          .lineBetween(x - 66, y - 12, x - 38, y + 14),
+        plate: this.add.ellipse(x, y + 34, 84, 34, 0xffffff).setStrokeStyle(2, INK),
         cake: this.add.image(x, y + 12, 'cake-round-plain'),
       };
     });
@@ -195,9 +243,12 @@ export class LevelScene extends Scene {
     this.ovenCake = this.add.image(1185, 170, 'cake-round-plain');
     this.add.rectangle(1185, 250, 96, 14, 0x878787);
     this.ovenBar = this.add.rectangle(1137, 250, 96, 14, 0x97c459).setOrigin(0, 0.5);
+    this.ovenReady = this.add
+      .text(1185, 250, 'Ready!', { ...TEXT, fontSize: '24px', fontStyle: 'bold', backgroundColor: '#97c459', padding: { x: 8, y: 6 } })
+      .setOrigin(0.5);
     COLOURS.forEach((colour, i) => {
       const x = 965 + i * 190;
-      this.button(x, 425, 176, 120, FILL[colour], { kind: 'frost', colour });
+      this.button(x, 425, 176, 120, 0xffffff, { kind: 'frost', colour });
       this.add.image(x, 405, cakeTexture({ shape: 'square', frosting: colour }));
       this.add.text(x, 460, colour === 'pink' ? 'Pink' : 'Blue', TEXT).setOrigin(0.5);
     });
@@ -222,20 +273,24 @@ export class LevelScene extends Scene {
     const body = this.add.rectangle(0, 20, 64, 66, 0x9fe1cb).setStrokeStyle(2, INK);
     const head = this.add.circle(0, -34, 20, 0xf5c4b3).setStrokeStyle(2, INK);
     const label = this.add.text(0, 20, 'You', TEXT).setOrigin(0.5);
-    this.player = this.add.container(0, 0, [body, head, label]).setDepth(5);
+    const arms = CARRY_SLOTS.map((_, i) => this.add.rectangle(i ? 37 : -37, -24, 10, 76, 0xf5c4b3).setStrokeStyle(2, INK));
+    this.tray = this.add.ellipse(0, -64, 120, 20, 0xe4e4e4).setStrokeStyle(2, INK);
+    this.onTray = CARRY_SLOTS.map((_, i) => this.add.image(i ? 27 : -27, -90, 'cake-round-plain'));
+    this.player = this.add.container(0, 0, [body, head, label, ...arms, this.tray, ...this.onTray]).setDepth(5);
+    this.arms = arms;
   }
 
   private makeBars() {
-    this.add.text(24, 30, this.lesson === undefined ? 'Level 1' : 'Practice', LIGHT_TEXT).setOrigin(0, 0.5);
-    this.money = this.add.text(130, 30, '', LIGHT_TEXT).setOrigin(0, 0.5);
-    this.chain = this.add.text(370, 30, '', LIGHT_TEXT).setOrigin(0, 0.5);
+    this.add.text(24, 30, this.lesson === undefined ? `Level ${this.number + 1}` : 'Practice', LIGHT_TEXT).setOrigin(0, 0.5);
+    this.money = this.add.text(140, 30, '', LIGHT_TEXT).setOrigin(0, 0.5);
+    this.chain = this.add.text(390, 30, '', LIGHT_TEXT).setOrigin(0, 0.5);
     this.notice = this.add.text(690, 30, '', LIGHT_TEXT).setOrigin(0.5);
     this.closing = this.add.text(1120, 30, '', LIGHT_TEXT).setOrigin(1, 0.5);
     this.add
-      .text(1268, 30, this.lesson === undefined ? 'Tutorial' : 'Skip', { ...TEXT, backgroundColor: '#fff1e0', padding: { x: 16, y: 8 } })
+      .text(1268, 30, this.lesson === undefined ? 'Levels' : 'Skip', { ...TEXT, backgroundColor: '#fff1e0', padding: { x: 16, y: 8 } })
       .setOrigin(1, 0.5)
       .setInteractive({ useHandCursor: true })
-      .on('pointerdown', () => (this.lesson === undefined ? this.startLesson(0) : this.startLevel()));
+      .on('pointerdown', () => (this.lesson === undefined ? this.showMenu() : this.leaveTutorial()));
     this.add.text(24, 680, 'Carrying', TEXT).setOrigin(0, 0.5);
     for (const x of CARRY_SLOTS) this.add.rectangle(x, 680, 64, 64, 0xffffff).setStrokeStyle(2, INK);
     this.held = CARRY_SLOTS.slice(0, MAX_CARRY).map((x) => this.add.image(x, 680, 'cake-round-plain'));
@@ -243,30 +298,35 @@ export class LevelScene extends Scene {
     this.chips = [];
   }
 
-  private startLesson(lesson: number) {
-    this.scene.restart({ lesson } satisfies StartData);
+  private play(start: LevelStart) {
+    this.scene.restart(start);
   }
 
-  private startLevel() {
+  private showMenu() {
+    this.scene.start('menu');
+  }
+
+  /** New players go straight on to level 1. Anyone replaying the tutorial came from the menu. */
+  private leaveTutorial() {
+    if (isTutorialDone()) return this.showMenu();
     saveTutorialDone();
-    this.scene.restart({ lesson: undefined } satisfies StartData);
+    this.play({ level: 0 });
   }
 
   private makeHint() {
     this.hintText = this.add
-      .text(530, 90, '', {
+      .text(478, 90, '', {
         ...TEXT,
         fontSize: '18px',
         align: 'center',
-        wordWrap: { width: 590 },
+        wordWrap: { width: 480 },
         backgroundColor: '#ffffff',
         padding: { x: 10, y: 4 },
       })
       .setOrigin(0.5)
       .setDepth(6)
       .setVisible(false);
-    // Both tables are the most a hint points at.
-    this.outlines = TABLES.map(() => this.add.rectangle(0, 0, 0, 0).setStrokeStyle(6, 0xd9303e).setDepth(4).setVisible(false));
+    this.outlines = this.tables.map(() => this.add.rectangle(0, 0, 0, 0).setStrokeStyle(6, 0xd9303e).setDepth(4).setVisible(false));
   }
 
   private showHint() {
@@ -288,13 +348,15 @@ export class LevelScene extends Scene {
       const view = this.guests.get(guest) ?? this.addGuest(guest);
       const y = 155 + (i && i * gap);
       if (guest !== this.dragged) view.image.setPosition(50, y);
+      // Each guest can be grabbed anywhere in their own row: figure, name or hearts. Rows never overlap.
+      (view.image.input!.hitArea as Geom.Rectangle).setTo(0, view.image.height / 2 + 10 - gap / 2, 190, gap);
       view.name.setPosition(90, y - 4);
       view.hearts.setPosition(90, y + 24);
     });
     tables.forEach(({ guest }, i) => {
       const view = guest && this.guests.get(guest);
       if (!view) return;
-      const { x, y } = TABLES[i];
+      const { x, y } = this.tables[i];
       view.image.setPosition(x + SEAT_OFFSET.x, y - 14);
       view.name.setPosition(x + SEAT_OFFSET.x - 44, y + 62);
       view.hearts.setPosition(x - 52, y - 86);
@@ -315,8 +377,8 @@ export class LevelScene extends Scene {
     image.setInteractive({
       draggable: true,
       useHandCursor: true,
-      // Reaches over the name and hearts, so a guest can be grabbed by those too.
-      hitArea: new Geom.Rectangle(0, 0, 190, image.height),
+      // Sized in showGuests, to fit the queue.
+      hitArea: new Geom.Rectangle(),
       hitAreaCallback: Geom.Rectangle.Contains,
     });
     image.on('dragstart', () => {
@@ -343,11 +405,14 @@ export class LevelScene extends Scene {
   }
 
   private showTables() {
-    this.tables.forEach(({ outline, status, cake }, i) => {
+    this.tables.forEach(({ outline, status, bubble, plate, cake }, i) => {
       const { phase, guest, seat } = this.level.tables[i];
       status.setText(PHASE_TEXT[phase]);
+      // An order is in a speech bubble. A cake on a plate has been served.
+      bubble.setVisible(phase === 'waiting');
+      plate.setVisible(phase === 'eating');
       const showCake = guest && (phase === 'waiting' || phase === 'eating');
-      cake.setVisible(!!showCake).setAlpha(phase === 'waiting' ? 0.45 : 1);
+      cake.setVisible(!!showCake);
       if (showCake) cake.setTexture(cakeTexture({ shape: guest.shape, frosting: guest.colour }));
       const open = this.dragged && phase === 'empty';
       outline.setStrokeStyle(seat === this.dragged?.colour ? 6 : 2, MARK[seat], open ? 1 : 0);
@@ -357,8 +422,15 @@ export class LevelScene extends Scene {
   private showKitchen() {
     const { oven, player } = this.level;
     this.player.setPosition(player.x, player.y);
+    const ready = oven?.bakeLeft === 0;
     this.ovenCake.setVisible(!!oven);
     this.ovenBar.setVisible(!!oven);
+    // A finished cake lights the oven and pulses until someone picks it up.
+    this.areas.get(jobLabel({ kind: 'pickUp' }))!.setFillStyle(ready ? 0xffd98a : 0x444444);
+    this.ovenReady.setVisible(ready);
+    const scale = ready ? 1 + 0.1 * Math.sin(this.time.now / 130) : 1;
+    this.ovenCake.setScale(scale);
+    this.ovenReady.setScale(scale);
     if (!oven) return;
     this.ovenCake.setTexture(cakeTexture({ shape: oven.shape }));
     this.ovenBar.scaleX = 1 - oven.bakeLeft / this.level.data.bakeTime;
@@ -371,10 +443,16 @@ export class LevelScene extends Scene {
     this.closing.setVisible(this.lesson === undefined);
     this.closing.setText(closesIn > 0 ? `Doors close in ${clock(Math.ceil(closesIn))}` : 'Doors closed');
     this.notice.setText(notice);
-    this.held.forEach((image, i) => {
-      image.setVisible(i < carrying.length);
-      if (carrying[i]) image.setTexture(cakeTexture(carrying[i]));
-    });
+    for (const images of [this.held, this.onTray]) {
+      images.forEach((image, i) => {
+        image.setVisible(i < carrying.length);
+        if (carrying[i]) image.setTexture(cakeTexture(carrying[i]));
+      });
+    }
+    for (const part of [this.tray, ...this.arms]) part.setVisible(carrying.length > 0);
+    // A cake that was just picked up drops onto the tray.
+    if (carrying.length > this.carried) this.tweens.add({ targets: this.onTray[carrying.length - 1], scale: { from: 1.5, to: 1 }, duration: 300 });
+    this.carried = carrying.length;
     while (this.chips.length < jobs.length) this.addChip();
     let x = 440;
     this.chips.forEach((chip, i) => {
@@ -413,32 +491,43 @@ export class LevelScene extends Scene {
     if (this.lesson !== undefined) {
       const { doneTitle, doneLines } = LESSONS[this.lesson];
       const next = this.lesson + 1;
-      if (next < LESSONS.length) this.showPanel(doneTitle, doneLines, 'Next', () => this.startLesson(next));
-      else this.showPanel(doneTitle, doneLines, 'Start level 1', () => this.startLevel());
+      this.showPanel(doneTitle, doneLines, [
+        next < LESSONS.length
+          ? ['Next', () => this.play({ lesson: next })]
+          : [isTutorialDone() ? 'Levels' : 'Start level 1', () => this.leaveTutorial()],
+      ]);
       return;
     }
-    const { money, served, lost, data } = this.level;
-    const won = money >= data.goal;
-    const title = money >= data.expertGoal ? 'Expert goal reached' : won ? 'Goal reached' : 'Goal missed';
+    const { money, stars, served, lost, data } = this.level;
+    const level = this.number;
+    saveResult(level, { money, stars });
     const lines = [
       `You made $${money}`,
       `Goal $${data.goal}, expert goal $${data.expertGoal}`,
       `${served} served, ${lost} left without paying`,
     ];
-    this.showPanel(title, lines, won ? 'Play again' : 'Try again', () => this.startLevel());
+    const buttons: PanelButton[] = [
+      [stars ? 'Play again' : 'Try again', () => this.play({ level })],
+      ['Levels', () => this.showMenu()],
+    ];
+    if (stars && level + 1 < LEVELS.length) buttons.unshift(['Next level', () => this.play({ level: level + 1 })]);
+    this.showPanel(['Goal missed', 'Goal reached', 'Expert goal reached'][stars], lines, buttons);
   }
 
-  private showPanel(title: string, lines: string[], button: string, onClick: () => void) {
+  private showPanel(title: string, lines: string[], buttons: PanelButton[]) {
+    ignoreClicksBriefly(this);
     // Interactive so that clicks can't reach the level underneath.
     this.add.rectangle(640, 360, 1280, 720, INK, 0.7).setInteractive().setDepth(20);
-    this.add.rectangle(640, 360, 620, 360, 0xfff1e0).setStrokeStyle(4, INK).setDepth(20);
+    this.add.rectangle(640, 360, 660, 360, 0xfff1e0).setStrokeStyle(4, INK).setDepth(20);
     this.add.text(640, 240, title, { ...TEXT, fontSize: '36px' }).setOrigin(0.5).setDepth(20);
     this.add.text(640, 335, lines, { ...TEXT, align: 'center', lineSpacing: 10 }).setOrigin(0.5).setDepth(20);
-    this.add
-      .text(640, 455, button, { ...LIGHT_TEXT, backgroundColor: '#7a2e3a', padding: { x: 32, y: 18 } })
-      .setOrigin(0.5)
-      .setDepth(20)
-      .setInteractive({ useHandCursor: true })
-      .on('pointerdown', onClick);
+    buttons.forEach(([label, onClick], i) => {
+      this.add
+        .text(640 + (i - (buttons.length - 1) / 2) * 200, 455, label, BUTTON)
+        .setOrigin(0.5)
+        .setDepth(20)
+        .setInteractive({ useHandCursor: true })
+        .on('pointerdown', onClick);
+    });
   }
 }
