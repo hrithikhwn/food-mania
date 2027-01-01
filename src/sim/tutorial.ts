@@ -63,7 +63,7 @@ function twoGuestHint(level: Level): Hint {
   const ordering = tablesIn('ordering');
   if (ordering.length) {
     return {
-      text: 'Take both orders, one right after the other. Repeating an action makes a chain, which pays extra.',
+      text: 'Take both orders, one right after the other. Repeating makes a chain, which pays extra.',
       targets: ordering,
     };
   }
