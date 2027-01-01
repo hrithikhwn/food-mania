@@ -4,20 +4,18 @@ import { LEVELS } from './levels';
 import { UPGRADE_IDS, withUpgrades, type UpgradeId } from './upgrades';
 
 /** guests: how many they look after at once. pause: seconds they think before each decision. */
-type Player = { guests: number; pause: number; matchesSeats: boolean };
-const ONE_BY_ONE: Player = { guests: 1, pause: 1, matchesSeats: false };
-const STEADY: Player = { guests: 2, pause: 2, matchesSeats: false };
-const SKILLED: Player = { guests: 4, pause: 0.75, matchesSeats: true };
+type Player = { guests: number; pause: number };
+const ONE_BY_ONE: Player = { guests: 1, pause: 1 };
+const STEADY: Player = { guests: 2, pause: 2 };
 
-function play(data: LevelData, { guests, pause, matchesSeats }: Player) {
+function play(data: LevelData, { guests, pause }: Player) {
   const level = new Level(data);
   const click = (table: number) => level.addJob({ kind: 'table', table });
   while (!level.finished && level.time < 900) {
     for (let t = 0; t < pause; t += 1 / 60) level.update(1 / 60);
-    for (const [index, { phase, seat }] of level.tables.entries()) {
+    for (const [index, { phase }] of level.tables.entries()) {
       if (phase !== 'empty' || level.tables.filter((t) => t.guest).length >= guests) continue;
-      const byHearts = [...level.queue].sort((a, b) => a.hearts - b.hearts);
-      const next = (matchesSeats && byHearts.find((g) => g.colour === seat)) || byHearts[0];
+      const [next] = [...level.queue].sort((a, b) => a.hearts - b.hearts);
       if (next) level.seat(next, index);
     }
     if (level.jobs.length) continue;
@@ -72,10 +70,16 @@ function play(data: LevelData, { guests, pause, matchesSeats }: Player) {
 
 test.each(LEVELS)('the goals of $name are fair', (data) => {
   expect(play(data, STEADY).money).toBeGreaterThanOrEqual(data.goal * 1.1);
-  expect(play(data, SKILLED).money).toBeGreaterThanOrEqual(data.expertGoal * 1.05);
   // Serving one guest at a time is enough to learn on, but not for long.
   const wins = play(data, ONE_BY_ONE).money >= data.goal;
   expect(wins).toBe(LEVELS.indexOf(data) < 2);
+});
+
+test.each(LEVELS)('the expert goal of $name takes upgrades and good play', (data) => {
+  const upgraded = withUpgrades(data, UPGRADE_IDS);
+  expect(play(upgraded, STEADY).money).toBeGreaterThanOrEqual(data.expertGoal * 1.05);
+  expect(play(data, STEADY).money).toBeLessThan(data.expertGoal);
+  expect(play(upgraded, ONE_BY_ONE).money).toBeLessThan(data.expertGoal);
 });
 
 const total = (player: Player, owned: UpgradeId[]) =>

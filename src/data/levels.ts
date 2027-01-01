@@ -52,7 +52,7 @@ function level(name: string, goal: number, expertGoal: number, { tables, group, 
 }
 
 export const LEVELS: LevelData[] = [
-  level('Opening night', 250, 450, {
+  level('Opening night', 250, 520, {
     tables: 2,
     group: 2,
     gap: 16,
@@ -65,7 +65,7 @@ export const LEVELS: LevelData[] = [
       ['regular', 'blue', 'round'], ['business', 'pink', 'round'],
     ],
   }),
-  level('The regulars', 320, 540, {
+  level('The regulars', 320, 620, {
     tables: 2,
     group: 2,
     gap: 15,
@@ -79,7 +79,7 @@ export const LEVELS: LevelData[] = [
       ['regular', 'pink', 'square'], ['business', 'blue', 'square'],
     ],
   }),
-  level('One more table', 400, 560, {
+  level('One more table', 400, 660, {
     tables: 3,
     group: 3,
     gap: 22,
@@ -91,7 +91,7 @@ export const LEVELS: LevelData[] = [
       ['regular', 'pink', 'square'], ['business', 'blue', 'round'], ['kid', 'blue', 'square'],
     ],
   }),
-  level('Tea with Grandma', 450, 630, {
+  level('Tea with Grandma', 450, 730, {
     tables: 3,
     group: 3,
     gap: 18,
@@ -104,7 +104,7 @@ export const LEVELS: LevelData[] = [
       ['business', 'pink', 'round'], ['grandma', 'blue', 'square'], ['grandma', 'blue', 'round'],
     ],
   }),
-  level('School trip', 500, 660, {
+  level('School trip', 500, 840, {
     tables: 3,
     group: 3,
     gap: 22,
@@ -117,7 +117,7 @@ export const LEVELS: LevelData[] = [
       ['kid', 'blue', 'square'], ['kid', 'pink', 'square'], ['regular', 'blue', 'round'],
     ],
   }),
-  level('Full house', 520, 800, {
+  level('Full house', 520, 910, {
     tables: 4,
     group: 4,
     gap: 28,
@@ -129,7 +129,7 @@ export const LEVELS: LevelData[] = [
       ['regular', 'blue', 'round'], ['grandma', 'pink', 'square'], ['regular', 'pink', 'round'], ['business', 'blue', 'square'],
     ],
   }),
-  level('Night shift', 540, 850, {
+  level('Night shift', 540, 1000, {
     tables: 4,
     group: 4,
     gap: 27,
@@ -141,7 +141,7 @@ export const LEVELS: LevelData[] = [
       ['business', 'pink', 'round'], ['business', 'blue', 'round'], ['regular', 'pink', 'square'], ['business', 'blue', 'square'],
     ],
   }),
-  level('Birthday party', 580, 900, {
+  level('Birthday party', 580, 1130, {
     tables: 4,
     group: 4,
     gap: 25,
@@ -154,7 +154,7 @@ export const LEVELS: LevelData[] = [
       ['business', 'blue', 'square'], ['kid', 'pink', 'square'], ['kid', 'pink', 'round'], ['regular', 'blue', 'round'],
     ],
   }),
-  level('The last bus', 600, 930, {
+  level('The last bus', 600, 1120, {
     tables: 4,
     group: 4,
     gap: 23,
@@ -167,7 +167,7 @@ export const LEVELS: LevelData[] = [
       ['business', 'pink', 'round'], ['kid', 'blue', 'square'], ['regular', 'blue', 'round'], ['regular', 'pink', 'square'],
     ],
   }),
-  level('Midnight rush', 640, 980, {
+  level('Midnight rush', 640, 1380, {
     tables: 4,
     group: 4,
     gap: 24,
