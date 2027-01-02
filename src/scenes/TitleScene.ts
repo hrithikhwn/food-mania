@@ -14,6 +14,9 @@ const GUESTS = [
 const TABLE_Y = 466;
 const DOOR = { x: 640, y: 440 };
 
+/** A phone or tablet whose browser bars take space from the game. */
+const bars = window.matchMedia('(pointer: coarse) and (display-mode: browser)');
+
 /** The main menu: the diner from the street. */
 export class TitleScene extends Scene {
   constructor() {
@@ -34,8 +37,11 @@ export class TitleScene extends Scene {
     addNeon(this, 640, 115, 'title');
     this.addOwner();
     addRain(this, 0, 600, 1280, 120, 0.35);
-    addButton(this, 555, 662, 'Play', () => this.enter(), 1, true);
-    addButton(this, 745, 662, 'Settings', () => this.scene.start('settings'), 1);
+    const left = bars.matches ? 430 : 555;
+    addButton(this, left, 662, 'Play', () => this.enter(), 1, true);
+    addButton(this, left + 190, 662, 'Settings', () => this.scene.start('settings'), 1);
+    // Browsers only allow full screen once the finger lifts.
+    if (bars.matches) addButton(this, left + 394, 662, 'Full screen', () => this.input.once('pointerup', () => this.fillScreen()), 1);
     addSoundButton(this, 1226, 50);
   }
 
@@ -70,6 +76,13 @@ export class TitleScene extends Scene {
       onYoyo: () => owner.setScale(-1, 1).setAngle(4),
       onRepeat: () => owner.setScale(1, 1).setAngle(-4),
     });
+  }
+
+  /** Safari on an iPhone has no full screen for games, only for a page opened from the home screen. */
+  private fillScreen() {
+    const explain = () => document.querySelector<HTMLDialogElement>('#home-screen')!.showModal();
+    if (document.fullscreenEnabled) document.documentElement.requestFullscreen().catch(explain);
+    else explain();
   }
 
   /** The camera goes in through the door. New players begin with the tutorial. */

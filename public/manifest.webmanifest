@@ -1,0 +1,10 @@
+{
+  "name": "BooyaBakes",
+  "short_name": "BooyaBakes",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#2a1626",
+  "theme_color": "#2a1626",
+  "icons": [{ "src": "icon.png", "sizes": "360x360", "type": "image/png" }]
+}
