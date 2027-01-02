@@ -16,6 +16,8 @@ new Game({
   width: 1280,
   height: 720,
   backgroundColor: '#2a1626',
+  // Given the whole page, Phaser counts the space behind Safari's bars on an iPhone.
+  parent: 'game',
   scale: { mode: Scale.FIT, autoCenter: Scale.CENTER_BOTH },
   scene: [TitleScene, MenuScene, LevelScene, ShopScene, SettingsScene],
 });

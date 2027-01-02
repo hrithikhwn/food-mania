@@ -2,7 +2,11 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icon.png" />
+    <link rel="apple-touch-icon" href="/icon.png" />
     <title>BooyaBakes</title>
     <style>
       html,
@@ -12,6 +16,13 @@
         /* A scrollbar flashing up during loading would shift the game. */
         overflow: hidden;
         background: #2a1626;
+      }
+      /* Only the part the browser's bars leave free. */
+      #game {
+        position: fixed;
+        inset: 0 0 auto;
+        height: 100vh;
+        height: 100dvh;
       }
       #turn-phone {
         position: fixed;
@@ -27,9 +38,49 @@
       #turn-phone[hidden] {
         display: none;
       }
+      #home-screen {
+        box-sizing: border-box;
+        max-width: 560px;
+        padding: 16px 28px;
+        border: 3px solid #2a1626;
+        border-radius: 12px;
+        background: #fff8e3;
+        color: #2a1626;
+        font: 16px/1.4 Verdana, sans-serif;
+      }
+      #home-screen::backdrop {
+        background: #2a1626cc;
+      }
+      #home-screen ol {
+        margin: 8px 0;
+        padding-left: 24px;
+      }
+      #home-screen p {
+        margin: 0 0 12px;
+      }
+      #home-screen button {
+        min-height: 44px;
+        padding: 0 28px;
+        border: 2px solid #2a1626;
+        border-radius: 8px;
+        background: #b4432c;
+        color: #fff1e0;
+        font: bold 16px Verdana, sans-serif;
+      }
     </style>
   </head>
   <body>
+    <div id="game"></div>
+    <dialog id="home-screen" aria-labelledby="home-screen-title">
+      <strong id="home-screen-title">Play without the browser's bars</strong>
+      <ol>
+        <li>Tap Share. On newer iPhones, tap ••• first.</li>
+        <li>Tap Add to Home Screen.</li>
+        <li>Open BooyaBakes from your home screen.</li>
+      </ol>
+      <p>The game there starts from level 1. Your progress here stays here.</p>
+      <form method="dialog"><button>Got it</button></form>
+    </dialog>
     <div id="turn-phone" role="status" hidden>Turn your phone sideways to play</div>
     <script type="module" src="/src/main.ts"></script>
   </body>

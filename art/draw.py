@@ -76,7 +76,13 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     open(svg, 'w', encoding='utf-8').write(f'<body style="margin:0"><svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{height}" stroke-linejoin="round" stroke-linecap="round"><defs>{"".join(defs)}</defs>{"".join(out)}</svg>')
     # Drawn at twice the size and then shrunk, for smooth lines.
     subprocess.run([EDGE, '--headless', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=2', '--default-background-color=00000000', f'--user-data-dir={tmp}/profile', f'--window-size={WIDTH},{height}', f'--screenshot={png}', 'file:///' + svg.replace('\\', '/')], check=True, timeout=60, stderr=subprocess.DEVNULL)
-    sheet = Image.open(png).convert('RGBa').resize((WIDTH, height), Image.LANCZOS).convert('RGBA')
+    big = Image.open(png).convert('RGBa')
+    sheet = big.resize((WIDTH, height), Image.LANCZOS).convert('RGBA')
 sheet.save(os.path.join(OUT, 'diner.webp'), quality=92, method=6)
+# The app icon: the skate from the sign.
+icon = Image.new('RGBA', (360, 360), '#3a1c3c')
+left, top = frames['title']['frame']['x'] + 37, frames['title']['frame']['y'] + 10
+icon.alpha_composite(big.crop((left * 2, top * 2, left * 2 + 360, top * 2 + 360)).convert('RGBA'))
+icon.convert('RGB').save(os.path.join(OUT, '..', '..', 'public', 'icon.png'), optimize=True)
 json.dump({'frames': frames, 'meta': {'size': {'w': WIDTH, 'h': height}}}, open(os.path.join(OUT, 'diner.json'), 'w'), separators=(',', ':'))
 print(WIDTH, height, os.path.getsize(os.path.join(OUT, 'diner.webp')), len(frames))
