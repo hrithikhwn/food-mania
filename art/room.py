@@ -49,9 +49,15 @@ def wall():
     for x in (270, 470, 660): F(f'M{x} 80H{x + 30}L{x - 2} 186H{x - 32}Z', '#fff', .07); F(f'M{x + 42} 80H{x + 52}L{x + 20} 186H{x + 10}Z', '#fff', .07)
     for x in (428, 624): R(x, 80, 8, 106, '#6b3532', 2.5)
     S('M224 184H836V196H224Z', '#8a4a3c', 'M0 191H850V200H0Z', '#5b2f2c', 3)
-    # The door's brass bar, and a little life on the sill
-    R(54, 156, 112, 9, '#e0b04e', 2.5, 4); R(20, 210, 180, 8, '#8a4a3c', 3)
+    # The doorstep, and a little life on the sill
+    R(20, 210, 180, 8, '#8a4a3c', 3)
     S('M254 186L251 168H273L270 186Z', '#fff3dc', 'M264 164H276V188H264Z', '#d8bd93', 2.5); S(blob((255, 168), (254, 152), (262, 145), (270, 152), (269, 168)), '#5f8f5a', 'M263 144H274V170H263Z', '#3f6a47', 2.5); E(263, 146, 4, 3.5, '#ea8fae', 2)
+
+
+def front_door():
+    """Hangs in the doorway and swings on its left side."""
+    w('<path d="M0 0H140V132H0ZM12 12V120H128V12Z" fill="#8a4a3c" fill-rule="evenodd"/>'); R(1, 1, 138, 130, 'none', 3, 3); R(12, 12, 116, 108, 'none', 2.6, 3)
+    F('M30 14H58L34 118H14V70Z', '#fff', .1); R(8, 78, 124, 9, '#e0b04e', 2.5, 4)
 
 
 def shelf(x0, x1, y):

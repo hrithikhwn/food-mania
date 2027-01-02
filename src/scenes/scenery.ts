@@ -1,4 +1,4 @@
-import { type GameObjects, Math as PhaserMath, type Scene } from 'phaser';
+import { type GameObjects, Math as PhaserMath, type Scene, type Types } from 'phaser';
 import frames from '../art/diner.json';
 
 const ART = new URL('../art/diner.webp', import.meta.url).href;
@@ -20,6 +20,18 @@ export function addRain(scene: Scene, x: number, y: number, width: number, heigh
     const fall = { tilePositionY: { from: 1024, to: 0 }, tilePositionX: { from: 0, to: 256 } };
     scene.tweens.add({ targets: layer, ...fall, duration: near ? 1720 : 2920, repeat: -1 });
   }
+}
+
+/** Steam and dust, hearts, and crumbs. Each comes in bursts, in front of everyone. */
+export type Effects = ReturnType<typeof addEffects>;
+export function addEffects(scene: Scene) {
+  const burst = (frame: string, config: Types.GameObjects.Particles.ParticleEmitterConfig) =>
+    scene.add.particles(0, 0, 'art', { frame, emitting: false, ...config }).setDepth(6);
+  return {
+    puffs: burst('puff', { x: { min: -22, max: 22 }, y: { min: -8, max: 8 }, lifespan: { min: 600, max: 1000 }, speedX: { min: -28, max: 28 }, speedY: { min: -70, max: -25 }, scale: { start: 0.3, end: 1 }, alpha: { start: 0.7, end: 0 } }),
+    love: burst('heart', { x: { min: -50, max: 50 }, y: { min: -20, max: 20 }, lifespan: { min: 700, max: 1100 }, speedX: { min: -80, max: 80 }, speedY: { min: -150, max: -70 }, scale: { start: 1, end: 0.5 }, alpha: { start: 1, end: 0, ease: 'Cubic.easeIn' } }),
+    crumbs: burst('crumb', { lifespan: 500, speedX: { min: -70, max: 70 }, speedY: { min: -120, max: -40 }, gravityY: 500, scale: { min: 0.6, max: 1.1 } }),
+  };
 }
 
 /** The glow behind a neon sign hums. */
