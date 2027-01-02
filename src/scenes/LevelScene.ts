@@ -2,9 +2,11 @@ import { type GameObjects, Geom, type Input, Scene } from 'phaser';
 import { LEVELS } from '../data/levels';
 import { withUpgrades } from '../data/upgrades';
 import { isTutorialDone, loadUpgrades, saveResult, saveTutorialDone, shopMoney } from '../save';
-import { Level, MAX_CARRY, MAX_HEARTS, type Cake, type Colour, type Guest, type Job, type Shape } from '../sim/level';
+import { Level, MAX_CARRY, type Cake, type Colour, type Guest, type Job, type Point, type Shape } from '../sim/level';
 import { LESSONS } from '../sim/tutorial';
-import { addNeon, addRain, loadArt, OWNER, TRAY_CAKES } from './scenery';
+import { GuestView } from './guests';
+import { OvenView } from './ovens';
+import { addEffects, addNeon, addRain, type Effects, loadArt, OWNER, TRAY_CAKES } from './scenery';
 import { addSoundButton, play } from './sound';
 import { addButton, addCard, ignoreClicksBriefly, INK, LIGHT_TEXT, PAPER, TEXT, upright } from './style';
 
@@ -25,20 +27,13 @@ const GLASS = { x: 30, y: 70, width: 800, height: 146 };
 const SLIP = { x: -136, y: -92 };
 const PLATE = { x: 48, y: 16 };
 const SEATED = { x: -9, y: -63 };
-/** Where the first guest in the queue stands, by the middle of the picture's top edge, and the gap to the next. */
-const QUEUE = { x: 62, y: 90, gap: 96, height: 405 };
+/** Where the first guest in the queue stands, by the middle of the picture, and the gap to the next. */
+const QUEUE = { x: 62, y: 162, gap: 96, height: 405 };
 /** Drawn to the right of the spot they stand on, clear of the table. Further by the kitchen, or the tray hides a guest's face. */
 const ownerX = (x: number) => x + 22 + 28 * Math.min(1, Math.max(0, (x - 740) / 60));
 /** A tutorial lesson or a real level, by its position in the list. */
 export type LevelStart = { lesson: number } | { level: number };
 type PanelButton = [label: string, onClick: () => void];
-type OvenView = {
-  door: GameObjects.Image;
-  cake: GameObjects.Image;
-  back: GameObjects.Rectangle;
-  bar: GameObjects.Rectangle;
-  ready: GameObjects.Text;
-};
 type TableView = {
   x: number;
   y: number;
@@ -49,13 +44,10 @@ type TableView = {
   slipText: GameObjects.Text;
   plate: GameObjects.Image;
   cake: GameObjects.Image;
+  /** As last shown, to notice what is new. */
+  served: boolean;
+  bites: number;
 };
-type GuestView = { image: GameObjects.Image; tag: GameObjects.Rectangle; hearts: GameObjects.Image };
-
-function guestFrame({ type, colour, hearts }: Guest, seated: boolean, eating = false) {
-  const mood = eating || hearts > 3 ? 'happy' : hearts > 1.5 ? 'bored' : 'angry';
-  return `${type}-${colour}-${mood}${seated ? '' : '-queue'}`;
-}
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 const cakeFrame = ({ shape, frosting }: Cake) => `cake-${shape}-${frosting ?? 'plain'}`;
 
@@ -87,7 +79,12 @@ export class LevelScene extends Scene {
   private hintText!: GameObjects.Text;
   private outlines!: GameObjects.Rectangle[];
   private guests!: Map<Guest, GuestView>;
+  /** Served or fed up, and on the way out. */
+  private leaving!: GuestView[];
+  private door!: GameObjects.Image;
+  private effects!: Effects;
   private dragged?: Guest;
+  private dragTo?: Point;
   private tables!: TableView[];
   private player!: GameObjects.Container;
   private held!: GameObjects.Image[];
@@ -127,10 +124,12 @@ export class LevelScene extends Scene {
     );
     this.areas = new Map();
     this.guests = new Map();
+    this.leaving = [];
     this.dragged = undefined;
     this.ended = false;
     this.carried = 0;
     ignoreClicksBriefly(this);
+    this.effects = addEffects(this);
     this.drawRoom();
     this.makeTables();
     this.makeKitchen();
@@ -143,10 +142,11 @@ export class LevelScene extends Scene {
     // Clicks still waiting when a round ends must not earn any more money.
     // A tab left in the background must not skip the level ahead when it returns.
     // A phone held upright shows a message over the game, so the round waits.
-    if (!this.ended && !upright.matches) this.level.update(Math.min(delta / 1000, 0.1));
-    this.showGuests();
+    const dt = Math.min(delta / 1000, 0.1);
+    if (!this.ended && !upright.matches) this.level.update(dt);
+    this.showGuests(dt);
     this.showTables();
-    this.showKitchen();
+    this.showKitchen(dt);
     this.showPlayer();
     this.showBars();
     this.showEarnings();
@@ -156,10 +156,15 @@ export class LevelScene extends Scene {
   }
 
   private drawRoom() {
+    const outside = this.add.layer().setDepth(-3);
+    const before = this.children.length;
     this.add.image(0, -226, 'art', 'city').setOrigin(0);
     addRain(this, GLASS.x, GLASS.y, GLASS.width, GLASS.height);
     addNeon(this, 710, 122, 'neon');
-    this.add.image(0, 0, 'art', 'room').setOrigin(0);
+    outside.add(this.children.list.slice(before));
+    // Guests at the door are behind its glass, and the walls hide the rest of them.
+    this.door = this.add.image(40, 78, 'art', 'door').setOrigin(0).setDepth(-1.5);
+    this.add.image(0, 0, 'art', 'room').setOrigin(0).setDepth(-1);
   }
 
   private makeTables() {
@@ -184,6 +189,8 @@ export class LevelScene extends Scene {
         slipText: this.add.text(slip.x, slip.y - 12, '', { ...TEXT, fontSize: '38px', fontStyle: 'bold', color: '#7a2e3a' }).setOrigin(0.5).setDepth(2),
         plate: this.add.image(x + PLATE.x, y + PLATE.y, 'art', 'plate').setDepth(2),
         cake: this.add.image(0, 0, 'art', 'cake-round-plain').setDepth(2),
+        served: false,
+        bites: 0,
       };
     });
   }
@@ -208,16 +215,8 @@ export class LevelScene extends Scene {
     const height = 190 / ovens;
     this.ovens = Array.from({ length: ovens }, (_, i) => {
       const y = 95 + (i + 0.5) * height;
-      const barY = y + height / 2 - (ovens > 1 ? 17 : 29);
       this.jobArea(1185, y, 130, height, { kind: 'pickUp', oven: i });
-      const door = this.add.image(1185, y, 'art', this.ovenFrame(false));
-      const cake = this.add.image(1185, barY - (ovens > 1 ? 39 : 72), 'art', 'cake-round-plain');
-      const back = this.add.rectangle(1185, barY, 92, 14, 0xffffff).setStrokeStyle(2.5, INK);
-      const bar = this.add.rectangle(1139, barY, 92, 14, 0x7fb069).setOrigin(0, 0.5);
-      const ready = this.add
-        .text(1185, barY, 'Ready!', { ...TEXT, fontSize: '22px', fontStyle: 'bold', backgroundColor: '#a9d18e', padding: { x: 7, y: 1 } })
-        .setOrigin(0.5);
-      return { door, cake, back, bar, ready };
+      return new OvenView(this, 1185, y, ovens > 1 ? 'short' : 'tall', this.effects);
     });
     COLOURS.forEach((colour, i) => {
       const x = 965 + i * 196;
@@ -237,10 +236,6 @@ export class LevelScene extends Scene {
       this.add.text(x, 598, jobLabel(job), { ...TEXT, fontSize: '22px' }).setOrigin(0.5);
       if (job.kind === 'case') this.stored.push(this.add.image(x, 540, 'art', 'cake-round-plain').setScale(0.95));
     });
-  }
-
-  private ovenFrame(lit: boolean) {
-    return `oven-${this.level.data.ovens > 1 ? 'short' : 'tall'}${lit ? '-lit' : ''}`;
   }
 
   private jobArea(x: number, y: number, width: number, height: number, job: Job) {
@@ -347,112 +342,84 @@ export class LevelScene extends Scene {
     });
   }
 
-  private showGuests() {
+  private showGuests(dt: number) {
     const { queue, tables } = this.level;
     // A long queue squeezes up instead of running into the bottom bar.
     const gap = Math.min(QUEUE.gap, QUEUE.height / (queue.length - 1));
     queue.forEach((guest, i) => {
       const view = this.guests.get(guest) ?? this.addGuest(guest);
-      const y = QUEUE.y + (i && i * gap);
-      view.image.setFrame(guestFrame(guest, false));
-      if (guest !== this.dragged) view.image.setPosition(QUEUE.x, y + view.image.height / 2);
+      const { body } = view;
+      view.waitInQueue({ x: QUEUE.x, y: QUEUE.y + (i && i * gap) }, guest === this.dragged ? this.dragTo : undefined, dt);
       // Each guest can be grabbed anywhere in their own row, hearts included. The next guest stands in front of the rest.
-      (view.image.input!.hitArea as Geom.Rectangle).setTo(0, 0, 186, i < queue.length - 1 ? gap : view.image.height);
-      view.tag.setPosition(QUEUE.x + 88, y + 44);
-      view.hearts.setPosition(QUEUE.x + 88, y + 44);
+      (body.input!.hitArea as Geom.Rectangle).setTo(0, 0, 186, i < queue.length - 1 ? gap : body.height);
     });
     tables.forEach(({ guest, phase }, i) => {
-      const view = guest && this.guests.get(guest);
-      if (view) this.showSeated(guest, view, this.tables[i], phase === 'eating');
+      const { x, y } = this.tables[i];
+      if (guest) this.guests.get(guest)?.sit({ x: x + SEATED.x, y: y + SEATED.y }, { x: x + SLIP.x, y: y + SLIP.y }, phase === 'eating', dt);
     });
-    for (const [guest, { image, tag, hearts }] of this.guests) {
-      hearts.setFrame(`hearts-${Math.min(MAX_HEARTS, Math.max(0, Math.ceil(guest.hearts)))}`);
+    for (const [guest, view] of this.guests) {
       if (queue.includes(guest) || tables.some((table) => table.guest === guest)) continue;
       // A guest can lose patience and leave while being dragged.
       if (this.dragged === guest) this.dragged = undefined;
-      for (const part of [image, tag, hearts]) part.destroy();
       this.guests.delete(guest);
+      view.leave();
+      this.leaving.push(view);
     }
-  }
-
-  private showSeated(guest: Guest, { image, tag, hearts }: GuestView, { x, y }: TableView, eating: boolean) {
-    const t = this.time.now;
-    // Someone eating bobs, someone about to leave shakes, and everyone else just breathes.
-    const shake = !eating && guest.hearts <= 1.5 ? 1.5 * Math.sin(t / 28) : 0;
-    const bob = eating ? 2 * Math.abs(Math.sin(t / 150)) : 0.8 * Math.sin(t / 600);
-    image.setFrame(guestFrame(guest, true, eating)).setDepth(1).setPosition(x + SEATED.x + shake, y + SEATED.y - bob);
-    tag.setVisible(false);
-    // Patience waits while they eat, and the order is done.
-    hearts.setVisible(!eating).setPosition(x + SLIP.x, y + SLIP.y + 30).setDepth(2.5).setScale(0.88);
+    this.leaving = this.leaving.filter((view) => !view.walkOut(dt));
+    const open = [...this.guests.values(), ...this.leaving].some((view) => view.atDoor);
+    this.door.scaleX += ((open ? 0.16 : 1) - this.door.scaleX) * Math.min(1, 12 * dt);
   }
 
   private addGuest(guest: Guest) {
-    const image = this.add.image(0, 0, 'art', guestFrame(guest, false));
-    image.setInteractive({
-      draggable: true,
-      useHandCursor: true,
-      // Sized in showGuests, to fit the queue.
-      hitArea: new Geom.Rectangle(),
-      hitAreaCallback: Geom.Rectangle.Contains,
-    });
-    image.on('dragstart', () => {
+    const view = new GuestView(this, guest, this.effects);
+    const { body } = view;
+    body.on('dragstart', (pointer: Input.Pointer) => {
       this.dragged = guest;
-      image.setDepth(10);
+      this.dragTo = { x: pointer.x, y: pointer.y };
     });
-    image.on('drag', (pointer: Input.Pointer) => image.setPosition(pointer.x, pointer.y));
-    image.on('dragend', (pointer: Input.Pointer) => {
+    body.on('drag', (pointer: Input.Pointer) => (this.dragTo = { x: pointer.x, y: pointer.y }));
+    body.on('dragend', (pointer: Input.Pointer) => {
       this.dragged = undefined;
-      image.setDepth(0);
       const table = this.tables.findIndex(({ outline }) => outline.getBounds().contains(pointer.x, pointer.y));
       if (table < 0) return;
       this.level.seat(guest, table);
       // A seated guest must let clicks through to the table.
-      if (!this.level.queue.includes(guest)) image.disableInteractive();
+      if (!this.level.queue.includes(guest)) body.disableInteractive();
     });
-    const view = {
-      image,
-      tag: addCard(this, 0, 0, 120, 32),
-      hearts: this.add.image(0, 0, 'art', 'hearts-5'),
-    };
     this.guests.set(guest, view);
     return view;
   }
 
   private showTables() {
-    this.tables.forEach(({ x, y, outline, status, slip, slipText, plate, cake }, i) => {
-      const { phase, guest, seat } = this.level.tables[i];
+    this.tables.forEach((view, i) => {
+      const { x, y, outline, status, slip, slipText, plate, cake } = view;
+      const { phase, guest, seat, eatLeft } = this.level.tables[i];
       status.setText(PHASE_TEXT[phase]).setVisible(!!PHASE_TEXT[phase]);
       // What they want is on the order slip. A cake on a plate has been served.
       slip.setVisible(!!guest && phase !== 'eating');
       slipText.setText(SLIP_TEXT[phase]);
-      plate.setVisible(phase === 'eating');
+      plate.setVisible(phase === 'eating' || phase === 'paying');
       const showCake = guest && (phase === 'waiting' || phase === 'eating');
       cake.setVisible(!!showCake);
-      if (showCake) cake.setFrame(cakeFrame({ shape: guest.shape, frosting: guest.colour }));
+      const bites = phase === 'eating' ? Math.min(2, Math.floor((1 - eatLeft / this.level.data.eatTime) * 3)) : 0;
+      if (showCake) cake.setFrame(cakeFrame({ shape: guest.shape, frosting: guest.colour }) + (bites ? `-${bites}` : ''));
       if (phase === 'eating') cake.setPosition(x + PLATE.x, y + PLATE.y - 23);
       else cake.setPosition(x + SLIP.x, y + SLIP.y - 14);
+      if (phase === 'eating' && !view.served) this.guests.get(guest!)?.cheer();
+      view.served = phase === 'eating';
+      if (bites > view.bites) {
+        this.effects.crumbs.emitParticleAt(x + PLATE.x, y + PLATE.y - 20, 6);
+        this.guests.get(guest!)?.shake(0.06);
+      }
+      view.bites = bites;
       const open = this.dragged && phase === 'empty';
       outline.setStrokeStyle(seat === this.dragged?.colour ? 6 : 2, MARK[seat], open ? 1 : 0);
     });
   }
 
-  private showKitchen() {
-    const { ovens, displayCase } = this.level;
-    this.ovens.forEach(({ door, cake, back, bar, ready }, i) => {
-      const baking = ovens[i];
-      const isReady = baking?.bakeLeft === 0;
-      cake.setVisible(!!baking);
-      for (const part of [back, bar]) part.setVisible(!!baking);
-      // A finished cake lights the oven and pulses until someone picks it up.
-      door.setFrame(this.ovenFrame(isReady));
-      ready.setVisible(isReady);
-      const scale = isReady ? 1 + 0.1 * Math.sin(this.time.now / 130) : 1;
-      cake.setScale(scale);
-      ready.setScale(scale);
-      if (!baking) return;
-      cake.setFrame(cakeFrame({ shape: baking.shape }));
-      bar.scaleX = 1 - baking.bakeLeft / this.level.data.bakeTime;
-    });
+  private showKitchen(dt: number) {
+    const { ovens, displayCase, data } = this.level;
+    this.ovens.forEach((oven, i) => oven.show(ovens[i], data.bakeTime, dt));
     this.stored.forEach((image, slot) => {
       const cake = displayCase[slot];
       image.setVisible(!!cake);

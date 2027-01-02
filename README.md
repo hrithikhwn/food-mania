@@ -58,4 +58,5 @@ src/
 - [x] Shop: five upgrades between levels
 - [x] Art and sound
 - [x] Main menu and settings
+- [x] Guests who walk in, react and storm out, and ovens that open
 - [ ] Polish: touch controls, balancing, release

@@ -1,4 +1,5 @@
-"""The four kinds of guest. Each has two outfit colours, three moods, and a seated and a standing picture."""
+"""The four kinds of guest. Each has two outfit colours, three moods, and a seated and a standing picture.
+The standing one has no legs: those are separate, so that everyone can walk."""
 from ink import *
 
 COATS = {
@@ -129,18 +130,23 @@ HEADS = {'regular': regular_head, 'business': business_head, 'grandma': grandma_
 
 # --- bodies: the table's back edge cuts a seated guest off at y 588 -----------------------------------
 
-def legs(kind, c, skin):
+def legs(kind, col, step):
+    """Step 0 stands still, 1 and 2 each lift one foot."""
+    c, skin, k = COATS[col], SKIN[kind], PROPORTION[kind]
+    lift = lambda foot: w(f'<g transform="translate(0 {-38 if step == foot else 0})">')
+    w(f'<g transform="translate(316 722) scale({k}) translate(-316 -722)">'); E(316, 716, 120, 14, INK, o=.3)
     if kind == 'regular':
-        for x, t in ((280, '#54435c'), (348, '#413349')): P(taper([(x, 530, 62), (x, 620, 52), (x, 694, 46)]), t, 5); P(blob((x - 34, 706), (x - 8, 690), (x + 24, 694), (x + 26, 716), (x - 30, 718)), '#6a3c2c', 4.5)
+        for foot, x, t in ((1, 280, '#54435c'), (2, 348, '#413349')): lift(foot); P(taper([(x, 530, 62), (x, 620, 52), (x, 694, 46)]), t, 5); P(blob((x - 34, 706), (x - 8, 690), (x + 24, 694), (x + 26, 716), (x - 30, 718)), '#6a3c2c', 4.5); w('</g>')
     if kind == 'business':
-        for x in (286, 342): P(taper([(x, 620, 32), (x, 696, 20)]), skin[1], 4.5); P(f'M{x - 32} 716Q{x - 20} 692 {x + 10} 686L{x + 16} 718H{x + 8}L{x + 2} 704L{x - 12} 717Z', '#2a1626', 3)
+        for foot, x in ((1, 286), (2, 342)): lift(foot); P(taper([(x, 620, 32), (x, 696, 20)]), skin[1], 4.5); P(f'M{x - 32} 716Q{x - 20} 692 {x + 10} 686L{x + 16} 718H{x + 8}L{x + 2} 704L{x - 12} 717Z', '#2a1626', 3); w('</g>')
         S('M236 530H394L372 648H254Z', c['shade'], 'M330 520H400V660H340Z', c['dark'], 5)
     if kind == 'grandma':
-        for x in (286, 342): P(taper([(x, 650, 30), (x, 698, 26)]), '#e0c49a', 4.5); P(blob((x - 30, 708), (x - 6, 692), (x + 20, 694), (x + 22, 716), (x - 26, 718)), c['hat'], 4.5)
+        for foot, x in ((1, 286), (2, 342)): lift(foot); P(taper([(x, 650, 30), (x, 698, 26)]), '#e0c49a', 4.5); P(blob((x - 30, 708), (x - 6, 692), (x + 20, 694), (x + 22, 716), (x - 26, 718)), c['hat'], 4.5); w('</g>')
         S('M206 530H426L440 666Q316 688 192 666Z', c['shade'], 'M336 520H450V690H350Z', c['dark'], 5); [I((x, 590, 2), (x + d, 664, 6), c=c['dark']) for x, d in ((256, -12), (316, 0))]
     if kind == 'kid':
-        for x in (282, 348): P(taper([(x, 600, 30), (x, 690, 26)]), skin[1], 4.5); P(taper([(x, 660, 34), (x, 692, 32)]), '#fffaf0', 4); P(blob((x - 36, 708), (x - 10, 688), (x + 24, 692), (x + 28, 716), (x - 32, 718)), c['tie'], 4.5)
+        for foot, x in ((1, 282), (2, 348)): lift(foot); P(taper([(x, 600, 30), (x, 690, 26)]), skin[1], 4.5); P(taper([(x, 660, 34), (x, 692, 32)]), '#fffaf0', 4); P(blob((x - 36, 708), (x - 10, 688), (x + 24, 692), (x + 28, 716), (x - 32, 718)), c['tie'], 4.5); w('</g>')
         for x, t in ((280, '#6d7f5a'), (350, '#55664a')): P(taper([(x, 540, 76), (x, 612, 72)]), t, 5)
+    w('</g>')
 
 def front(kind, c, low):
     """What the coat is open to show."""
@@ -171,7 +177,6 @@ def guest(kind, col, mood, seated):
     foot = 588 if seated else 722
     k = PROPORTION[kind]
     w(f'<g transform="translate(316 {foot}) scale({k}) translate(-316 {-foot})">')
-    if not seated: E(316, 716, 120, 14, INK, o=.3); legs(kind, c, skin)
     w(f'<g {clip("M100 100H520V588H100Z") if seated else ""}>')
     low = 640 if seated else 556 if kind != 'kid' else 572
     S(blob(*COAT[kind], (424, low), (316, low + 8), (194, low)), c['coat'], 'M326 400L440 420V660H342Z', c['shade'], 6, cloth(180, 430, 450, 660))

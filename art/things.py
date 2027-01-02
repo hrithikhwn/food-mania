@@ -64,13 +64,35 @@ def tub(col):
     S('M6 44H124Q120 84 92 88H38Q10 84 6 44Z', CREAM, 'M84 40H130V92H74Q92 70 84 40Z', '#e0c49a', 3, pattern); R(2, 40, 126, 9, STEEL, 2.6, 4)
 
 def oven(tall, lit):
-    h, glass = (190, 118) if tall else (94, 50)
-    R(4, 3, 112, h - 6, '#e7d3ac', 3.2, 10); I((34, 11, 5), (86, 11, 5), c=STEEL2)
-    R(14, 19 if tall else 15, 92, glass, '#ffcf70' if lit else '#3a2733', 3.2, 9)
-    top = 19 if tall else 15
+    """What is behind the door: walls, a rack where the cake stands, and bars that glow when it is hot."""
+    h, top, glass, rack = (190, 19, 118, 114) if tall else (94, 11, 56, 62)
+    R(4, 3, 112, h - 6, '#e7d3ac', 3.2, 10)
+    R(12, top - 4, 96, glass + 8, '#f0913a' if lit else '#3a2733', 3.2, 9); R(24, top + 6, 72, glass - 18, '#ffcf70' if lit else '#4d3643', 0, 5)
     if lit: w(f'<ellipse cx="60" cy="{top + glass * .6}" rx="36" ry="{glass * .36}" fill="#fff3c4" filter="url(#b8)"/>')
-    for y in range(top + (glass * 3 // 4), top + glass - 4, 99): I((18, y, 2.6), (102, y, 2.6), c='#8c6a4a' if lit else '#6d5560')
-    F(f'M26 {top + 5}H42L30 {top + glass - 6}H20V{top + 20}Z', '#fff', .14)
+    if tall: I((26, top + 5, 4), (94, top + 5, 4), c='#fff0c2' if lit else '#7c4038')
+    I((16, rack, 3), (104, rack, 3), c='#a5683f' if lit else '#8993a1'); [I((x, rack, 2), (x, rack + 5, 2), c='#a5683f' if lit else '#8993a1') for x in range(24, 104, 12)]
+
+def door(tall):
+    """The oven door: a steel handle and a big window. It folds down at its bottom edge."""
+    top, glass = (19, 118) if tall else (11, 56)
+    hole = f'M20 {top + 7}H100V{top + glass - 7}H20Z'
+    w(f'<path d="M12 {top - 6}H108V{top + glass + 6}H12Z{hole}" fill="#c9533a" fill-rule="evenodd"/>'); R(12, top - 6, 96, glass + 12, 'none', 3.2, 8); R(20, top + 7, 80, glass - 14, 'none', 2.8, 6)
+    F(f'M30 {top + 10}H44L32 {top + glass - 10}H24V{top + 24}Z', '#fff', .2)
+    R(26, top - 5, 68, 8, STEEL, 2.6, 4); I((32, top - 2, 1.6), (84, top - 2, 1.6), c='#fff')
+
+def bitten(shape, frosting, bites):
+    """A cake on its way out."""
+    x = 43 if bites == 1 else 25
+    edge = f'M{x + 6} -4Q{x - 7} 4 {x + 2} 12Q{x - 8} 20 {x + 1} 28Q{x - 8} 37 {x + 1} 45Q{x - 6} 52 {x + 4} 64'
+    whole = 'M5 22Q5 8 30 8Q55 8 55 22V47Q30 62 5 47Z' if shape == 'round' else 'M4 27L18 13H56V41L42 54H4Z'
+    w(f'<g {clip(edge + "H-4V-4Z")}>'); cake(shape, frosting)
+    w(f'<g {clip(whole)}>')
+    for c, sw in (('#ffe2a8', 11), (INK, 3)): w(f'<path d="{edge}" fill="none" stroke="{c}" stroke-width="{sw}"/>')
+    w('</g></g>')
+
+def puff(): F(blob((6, 26), (10, 14), (22, 7), (34, 12), (41, 24), (34, 37), (20, 41), (9, 36)), '#fffaf0')
+def heart(): P('M15 26C-6 12 3 1 9 2Q13 2 15 8Q17 2 21 2C27 1 36 12 15 26Z', '#e0455a', 2.6); E(9, 8, 2.4, 2, '#ffd0d6')
+def crumb(): E(5, 5, 3.6, 3, '#e9ad5a', 1.6)
 
 def bin_():
     E(36, 69, 30, 5, INK, o=.25); S('M10 22H62L57 70H15Z', '#8c9aa6', 'M36 16H70V74H36Z', '#65727f', 3); [I((x, 30, 2), (x + d, 62, 2.4), c='#56626e') for x, d in ((22, 2), (36, 0), (50, -2))]
